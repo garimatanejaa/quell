@@ -48,11 +48,22 @@ Later: a local web page with the same views, Docker and OpenTelemetry input, and
 
 ## Install
 
-From source, with Go 1.24 or later:
+With Homebrew (macOS):
+
+```sh
+brew install --cask garimatanejaa/tap/quell
+brew upgrade --cask quell        # later, to get the newest release
+```
+
+With Go 1.26 or later:
 
 ```sh
 go install github.com/garimatanejaa/quell/cmd/quell@latest
 ```
+
+Or download a binary for macOS or Linux (Intel or ARM) from the [releases page](https://github.com/garimatanejaa/quell/releases).
+
+`quell version` prints the version you have.
 
 ## Usage
 
@@ -137,6 +148,16 @@ go build -o bin/quell ./cmd/quell         # builds ./bin/quell
 ```
 
 `testdata/app.log` is a made-up service log with three payment timeouts buried in ~1,800 noisy lines; the CLI tests use it.
+
+## Releasing
+
+Every push and pull request runs the tests on Linux and macOS (`.github/workflows/ci.yml`). To publish a release, tag it:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` then tests again, builds the binaries with GoReleaser, creates the GitHub release and updates the Homebrew cask. It needs a repository secret `HOMEBREW_TAP_GITHUB_TOKEN`: a fine-grained token with read and write access to the contents of `garimatanejaa/homebrew-tap`.
 
 ## License
 

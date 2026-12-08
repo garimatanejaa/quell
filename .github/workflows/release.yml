@@ -1,0 +1,42 @@
+# Push a version tag to release:
+#   git tag v0.2.0 && git push origin v0.2.0
+# Tests run first. Then GoReleaser builds quell for macOS and Linux
+# (Intel and Apple Silicon / ARM), publishes a GitHub release with the
+# binaries and checksums, and updates the Homebrew cask in
+# garimatanejaa/homebrew-tap. `go install ...@latest` picks up the tag on
+# its own.
+#
+# Needs one repository secret: HOMEBREW_TAP_GITHUB_TOKEN, a fine-grained
+# token with "Contents: Read and write" on garimatanejaa/homebrew-tap.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # GitHub release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # GoReleaser builds the changelog from history
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}

@@ -1,0 +1,53 @@
+# GoReleaser config: https://goreleaser.com
+# Try it locally without publishing: goreleaser release --snapshot --clean
+version: 2
+project_name: quell
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - main: ./cmd/quell
+    binary: quell
+    env:
+      - CGO_ENABLED=0 # pure-Go SQLite, so static binaries cross-compile
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+homebrew_casks:
+  - name: quell
+    repository:
+      owner: garimatanejaa
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/garimatanejaa/quell
+    description: Turn noisy logs into patterns your coding agent can debug with
+    binaries: [quell]
+    hooks:
+      post:
+        # The binaries aren't signed, so macOS would quarantine them.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/quell"]
+          end
