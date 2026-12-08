@@ -35,7 +35,13 @@ type Pattern struct {
 	Logger string `json:"logger,omitempty"`
 	Sample string `json:"sample"`
 	// Slots count the values behind the pattern's placeholders.
-	Slots   []Slot `json:"slots,omitempty"`
+	Slots []Slot `json:"slots,omitempty"`
+	// Traces is how many distinct requests (trace IDs) this pattern was
+	// seen in, for lines that carry a trace ID.
+	Traces int `json:"traces,omitempty"`
+	// Next counts which pattern came right after this one in the same
+	// request (or, without trace IDs, the same source), by pattern ID.
+	Next    map[int]int `json:"next,omitempty"`
 	cluster *drain.Cluster
 }
 
@@ -44,13 +50,68 @@ type Analyzer struct {
 	parser *drain.Parser
 	byID   map[int]*Pattern
 	total  int
+	// Recent requests, to count each pattern once per request and to see
+	// which pattern follows which. Two generations bound the memory.
+	traceCur, tracePrev map[string]*traceState
+	lastBySource        map[string]int
 	// Now returns the current time; tests replace it.
 	Now func() time.Time
 }
 
 // New returns an empty Analyzer.
 func New(cfg drain.Config) *Analyzer {
-	return &Analyzer{parser: drain.New(cfg), byID: map[int]*Pattern{}, Now: time.Now}
+	return &Analyzer{parser: drain.New(cfg), byID: map[int]*Pattern{}, Now: time.Now,
+		traceCur: map[string]*traceState{}, tracePrev: map[string]*traceState{}, lastBySource: map[string]int{}}
+}
+
+type traceState struct {
+	last int
+	seen map[int]bool
+}
+
+// traceWindow is how many requests one generation remembers.
+const traceWindow = 20000
+
+// maxNext caps how many different followers a pattern keeps.
+const maxNext = 10
+
+func (a *Analyzer) trace(id string) *traceState {
+	if t, ok := a.traceCur[id]; ok {
+		return t
+	}
+	t, ok := a.tracePrev[id]
+	if !ok {
+		t = &traceState{seen: map[int]bool{}}
+	}
+	if len(a.traceCur) >= traceWindow {
+		a.tracePrev, a.traceCur = a.traceCur, map[string]*traceState{}
+	}
+	a.traceCur[id] = t
+	return t
+}
+
+// follow records that pattern p came after the previous line's pattern
+// in the same request or source.
+func (a *Analyzer) follow(p *Pattern, r ingest.Record) {
+	prev := 0
+	if r.TraceID != "" {
+		t := a.trace(r.TraceID)
+		if !t.seen[p.ID] {
+			t.seen[p.ID] = true
+			p.Traces++
+		}
+		prev, t.last = t.last, p.ID
+	} else {
+		prev, a.lastBySource[r.Source] = a.lastBySource[r.Source], p.ID
+	}
+	if q := a.byID[prev]; q != nil {
+		if q.Next == nil {
+			q.Next = map[int]int{}
+		}
+		if _, ok := q.Next[p.ID]; ok || len(q.Next) < maxNext {
+			q.Next[p.ID]++
+		}
+	}
 }
 
 // Restore puts back a pattern saved earlier, before any new lines are
@@ -62,6 +123,7 @@ func (a *Analyzer) Restore(p Pattern) {
 		cp.Levels = map[string]int{}
 	}
 	cp.Slots = copySlots(p.Slots)
+	cp.Next = copyNext(p.Next)
 	cp.cluster = c
 	a.byID[p.ID] = &cp
 }
@@ -103,6 +165,7 @@ func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 		p.FirstSeen = now
 	}
 	p.observeValues(r.Message, masked, rest)
+	a.follow(p, r)
 	if r.Level != "" {
 		p.Levels[r.Level]++
 	}
@@ -130,6 +193,7 @@ func (a *Analyzer) Snapshot(p *Pattern) Pattern {
 		cp.Levels[k] = v
 	}
 	cp.Slots = copySlots(p.Slots)
+	cp.Next = copyNext(p.Next)
 	cp.cluster = nil
 	return cp
 }
@@ -185,6 +249,17 @@ func stripPrefix(s string) string {
 
 var levelWords = map[string]bool{"FATAL": true, "PANIC": true, "CRITICAL": true, "CRIT": true,
 	"ERROR": true, "ERR": true, "WARNING": true, "WARN": true, "INFO": true, "DEBUG": true, "TRACE": true}
+
+func copyNext(m map[int]int) map[int]int {
+	if m == nil {
+		return nil
+	}
+	out := make(map[int]int, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
 
 // severity orders levels so ties pick the more severe one.
 var severity = map[string]int{"TRACE": 0, "DEBUG": 1, "INFO": 2, "WARN": 3, "ERROR": 4, "FATAL": 5}

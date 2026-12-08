@@ -1,0 +1,48 @@
+package codemap
+
+import "testing"
+
+func TestFind(t *testing.T) {
+	ix, err := Build("testdata/repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		template, logger, file string
+		line                   int
+	}{
+		{"[PartnerBookingCacheService] Evicted cache for partnerId: <num>", "PartnerBookingCacheService",
+			"src/main/java/app/PartnerBookingCacheService.java", 8},
+		{"[PartnerBookingCacheService] Evicting cache for <num> partners", "", "src/main/java/app/PartnerBookingCacheService.java", 5},
+		// Values the pattern shows (bookingId, false) aren't in the code; the call spans two lines.
+		{"Admin getAdminBookings called: searchType=bookingId, hasSearch=false", "", "src/main/java/app/PartnerBookingCacheService.java", 14},
+		{"payment timeout for order <num> after <num>ms", "", "svc/pay.go", 5},
+		{"Fetching user <num> from cache", "", "svc/jobs.py", 2},
+	}
+	for _, c := range cases {
+		locs := ix.Find(c.template, c.logger, 3)
+		if len(locs) == 0 {
+			t.Errorf("%q: nothing found", c.template)
+			continue
+		}
+		if locs[0].File != c.file || locs[0].Line != c.line {
+			t.Errorf("%q: best match %s:%d (%q), want %s:%d", c.template, locs[0].File, locs[0].Line, locs[0].Text, c.file, c.line)
+		}
+	}
+}
+
+func TestSkipsVendoredCode(t *testing.T) {
+	ix, _ := Build("testdata/repo")
+	for _, l := range ix.Find("Evicted cache for partnerId: <num>", "", 10) {
+		if l.File == "node_modules/x/index.js" {
+			t.Error("searched node_modules")
+		}
+	}
+}
+
+func TestNoMatchForUnrelatedPattern(t *testing.T) {
+	ix, _ := Build("testdata/repo")
+	if locs := ix.Find("kafka consumer rebalanced partitions <num>", "", 3); len(locs) != 0 {
+		t.Errorf("unrelated pattern matched %+v", locs)
+	}
+}

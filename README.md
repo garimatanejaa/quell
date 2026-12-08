@@ -30,9 +30,10 @@ Early development. Working today:
 
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123".
 
+- `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one.
+
 Planned for v0.1:
 
-- a noise report that traces each noisy pattern to the line of code that writes it
 - fix PRs, opened through the GitHub CLI, that remove or quiet those lines
 - a local web page with the same views
 
@@ -51,6 +52,13 @@ quell watch logs/app.log                  # follow a file; Ctrl-C to stop
 quell watch --from-end logs/app.log       # only lines written from now on
 quell patterns --db                       # patterns saved by watch
 quell patterns --db --errors              # just the errors
+```
+
+Find what to cut, and where in your code:
+
+```sh
+quell noise --repo ~/src/my-service app.log   # from a log file
+quell noise --db --repo .                      # from what watch saved
 ```
 
 To group a file or a pipe once, without saving:

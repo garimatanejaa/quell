@@ -21,6 +21,9 @@ type Record struct {
 	// Logger is the logger name from the line's header, such as
 	// "booking.service.SlotAdapter", when the line has one.
 	Logger string
+	// TraceID ties together the lines of one request, when the line
+	// carries one (trace_id=..., or a JSON trace field).
+	TraceID string
 	// Raw is the full event, continuation lines included, without color
 	// codes. For JSON lines it holds the message fields.
 	Raw string
@@ -203,6 +206,10 @@ func (u unwrapped) record() Record {
 		r.Level = levelField(u.obj)
 		r.Time = jsonTime(u.obj)
 		r.Logger = firstString(u.obj, loggerKeys)
+		r.TraceID = firstString(u.obj, traceKeys)
+	}
+	if r.TraceID == "" {
+		r.TraceID = findTraceID(u.text)
 	}
 	if r.Level == "" {
 		r.Level = detectLevel(u.text)
@@ -226,6 +233,22 @@ func (u unwrapped) record() Record {
 func parse(line string) Record { return unwrap(line).record() }
 
 var loggerKeys = []string{"logger", "logger_name", "loggerName", "name", "module"}
+
+var traceKeys = []string{"trace_id", "traceId", "traceID", "trace.id", "dd.trace_id", "request_id", "requestId"}
+
+// traceRe finds a trace or request ID written into the text, such as
+// "trace_id=22161c31..." or "traceId: 4bf92f35...".
+var traceRe = regexp.MustCompile(`(?i)\b(?:trace[_.-]?id|request[_.-]?id|x-request-id)["']?\s*[=:]\s*["']?([0-9A-Za-z-]{8,64})`)
+
+func findTraceID(s string) string {
+	if !strings.Contains(s, "race") && !strings.Contains(s, "equest") && !strings.Contains(s, "RACE") && !strings.Contains(s, "EQUEST") {
+		return ""
+	}
+	if m := traceRe.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return ""
+}
 
 func firstString(obj map[string]any, keys []string) string {
 	for _, k := range keys {
