@@ -1,0 +1,347 @@
+// Package query answers questions about saved patterns in short plain
+// text, written to be read by coding agents (through the MCP server) as
+// well as people. Short matters: every line costs an agent tokens.
+package query
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/store"
+)
+
+// Source is the saved data Quell answers from; *store.Store implements it.
+type Source interface {
+	Patterns(ctx context.Context) ([]patterns.Pattern, error)
+	Lines(ctx context.Context, patternID, limit int) ([]store.Line, error)
+	SearchLines(ctx context.Context, text string, skip []int, limit int) ([]store.Line, error)
+}
+
+var _ Source = (*store.Store)(nil)
+
+// Service answers queries.
+type Service struct {
+	Src Source
+	// Now returns the current time; tests replace it.
+	Now func() time.Time
+}
+
+// New returns a Service reading from src.
+func New(src Source) *Service { return &Service{Src: src, Now: time.Now} }
+
+// MaxRawBytes caps each raw line shown, so one huge line can't flood an
+// agent's context.
+const MaxRawBytes = 2000
+
+// noisyCount is how many of the largest patterns Search skips when asked
+// to hide noise.
+const noisyCount = 5
+
+// Overview lists the error patterns, then the top patterns by volume.
+func (s *Service) Overview(ctx context.Context, top int) (string, error) {
+	ps, err := s.Src.Patterns(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(ps) == 0 {
+		return "Quell has no saved logs yet. Start it with: quell watch <log file>", nil
+	}
+	if top <= 0 {
+		top = 10
+	}
+	total, sources := 0, map[string]bool{}
+	var errs []patterns.Pattern
+	for _, p := range ps {
+		total += p.Count
+		if p.Source != "" {
+			sources[p.Source] = true
+		}
+		if p.IsError {
+			errs = append(errs, p)
+		}
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s log lines in %d patterns, from %s.\n", commas(total), len(ps), joinKeys(sources))
+	sortByLastSeen(errs)
+	if len(errs) == 0 {
+		b.WriteString("\nNo error patterns.\n")
+	} else {
+		fmt.Fprintf(&b, "\nError patterns (%d), most recent first:\n", len(errs))
+		for _, p := range errs {
+			s.writePattern(&b, p, total)
+		}
+	}
+	fmt.Fprintf(&b, "\nTop patterns by volume:\n")
+	for i, p := range ps {
+		if i == top {
+			fmt.Fprintf(&b, "  ... %d more\n", len(ps)-top)
+			break
+		}
+		s.writePattern(&b, p, total)
+	}
+	b.WriteString("\nUse quell_pattern_lines with a pattern id (#) to see its raw lines.\n")
+	return b.String(), nil
+}
+
+// Errors lists error patterns seen since the given time ("" for all).
+func (s *Service) Errors(ctx context.Context, since string) (string, error) {
+	from, err := ParseSince(since, s.Now())
+	if err != nil {
+		return "", err
+	}
+	ps, err := s.Src.Patterns(ctx)
+	if err != nil {
+		return "", err
+	}
+	total := 0
+	var errs []patterns.Pattern
+	for _, p := range ps {
+		total += p.Count
+		if p.IsError && !p.LastSeen.Before(from) {
+			errs = append(errs, p)
+		}
+	}
+	sortByLastSeen(errs)
+	var b strings.Builder
+	if len(errs) == 0 {
+		fmt.Fprintf(&b, "No error patterns%s.\n", sinceText(from))
+		return b.String(), nil
+	}
+	fmt.Fprintf(&b, "%d error pattern(s)%s, most recent first:\n", len(errs), sinceText(from))
+	for _, p := range errs {
+		s.writePattern(&b, p, total)
+		if p.Sample != "" {
+			fmt.Fprintf(&b, "      example: %s\n", indent(clip(p.Sample), "      "))
+		}
+	}
+	return b.String(), nil
+}
+
+// NewPatterns lists patterns that first appeared since the given time,
+// such as since a deploy.
+func (s *Service) NewPatterns(ctx context.Context, since string) (string, error) {
+	if strings.TrimSpace(since) == "" {
+		return "", errors.New("say since when, for example 30m, 2h, 14:05 or 2026-12-09T14:05:00+05:30")
+	}
+	from, err := ParseSince(since, s.Now())
+	if err != nil {
+		return "", err
+	}
+	ps, err := s.Src.Patterns(ctx)
+	if err != nil {
+		return "", err
+	}
+	total := 0
+	var fresh []patterns.Pattern
+	for _, p := range ps {
+		total += p.Count
+		if !p.FirstSeen.Before(from) {
+			fresh = append(fresh, p)
+		}
+	}
+	sort.SliceStable(fresh, func(i, j int) bool {
+		if fresh[i].IsError != fresh[j].IsError {
+			return fresh[i].IsError
+		}
+		return fresh[i].FirstSeen.Before(fresh[j].FirstSeen)
+	})
+	var b strings.Builder
+	if len(fresh) == 0 {
+		fmt.Fprintf(&b, "No new patterns%s.\n", sinceText(from))
+		return b.String(), nil
+	}
+	fmt.Fprintf(&b, "%d new pattern(s)%s, errors first:\n", len(fresh), sinceText(from))
+	for _, p := range fresh {
+		s.writePattern(&b, p, total)
+	}
+	return b.String(), nil
+}
+
+// PatternLines shows the latest raw lines of one pattern.
+func (s *Service) PatternLines(ctx context.Context, id, limit int) (string, error) {
+	if limit <= 0 {
+		limit = 5
+	}
+	ps, err := s.Src.Patterns(ctx)
+	if err != nil {
+		return "", err
+	}
+	var p *patterns.Pattern
+	for i := range ps {
+		if ps[i].ID == id {
+			p = &ps[i]
+		}
+	}
+	if p == nil {
+		return "", fmt.Errorf("no pattern #%d; quell_overview lists the patterns and their ids", id)
+	}
+	lines, err := s.Src.Lines(ctx, id, limit)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	s.writePattern(&b, *p, 0)
+	if len(lines) == 0 {
+		fmt.Fprintf(&b, "\nNo raw lines kept (they are kept for 7 days). First example:\n  %s\n", indent(clip(p.Sample), "  "))
+		return b.String(), nil
+	}
+	fmt.Fprintf(&b, "\nLatest %d raw line(s), newest first:\n", len(lines))
+	writeLines(&b, lines, s.Now())
+	return b.String(), nil
+}
+
+// Search finds raw lines containing text, such as a request ID or an
+// order number. With hideNoisy, lines of the largest patterns are skipped.
+func (s *Service) Search(ctx context.Context, text string, limit int, hideNoisy bool) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("give some text to search for, such as a request ID")
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	var skip []int
+	if hideNoisy {
+		ps, err := s.Src.Patterns(ctx)
+		if err != nil {
+			return "", err
+		}
+		for i := 0; i < len(ps) && i < noisyCount; i++ {
+			if !ps[i].IsError {
+				skip = append(skip, ps[i].ID)
+			}
+		}
+	}
+	lines, err := s.Src.SearchLines(ctx, text, skip, limit)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if len(lines) == 0 {
+		fmt.Fprintf(&b, "No kept lines contain %q.\n", text)
+		return b.String(), nil
+	}
+	fmt.Fprintf(&b, "%d line(s) containing %q, newest first:\n", len(lines), text)
+	writeLines(&b, lines, s.Now())
+	return b.String(), nil
+}
+
+// writePattern writes one pattern as a single line. total is the number
+// of lines across all patterns, for the share; 0 leaves the share out.
+func (s *Service) writePattern(b *strings.Builder, p patterns.Pattern, total int) {
+	level := p.Level
+	if level == "" {
+		level = "-"
+	}
+	share := ""
+	if total > 0 {
+		share = fmt.Sprintf(" %.1f%%", 100*float64(p.Count)/float64(total))
+	}
+	where := ""
+	if p.Source != "" {
+		where = fmt.Sprintf(", first at %s:%d", filepath.Base(p.Source), p.First)
+	}
+	now := s.Now()
+	fmt.Fprintf(b, "  #%d %s×%s %s  %s  (last %s%s)\n", p.ID, commas(p.Count), share, level, p.Template,
+		when(p.LastSeen, now), where)
+}
+
+func writeLines(b *strings.Builder, lines []store.Line, now time.Time) {
+	for _, l := range lines {
+		fmt.Fprintf(b, "- %s %s:%d (pattern #%d)\n  %s\n", when(l.Seen, now), filepath.Base(l.Source), l.Line,
+			l.PatternID, indent(clip(l.Raw), "  "))
+	}
+}
+
+// ParseSince reads "since" values: "" (the beginning), a duration back
+// from now ("30m", "2h", "1d"), a clock time today ("14:05"), or an RFC
+// 3339 timestamp.
+func ParseSince(s string, now time.Time) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, nil
+	}
+	if d, err := time.ParseDuration(s); err == nil {
+		return now.Add(-d), nil
+	}
+	if strings.HasSuffix(s, "d") {
+		if n, err := strconv.Atoi(strings.TrimSuffix(s, "d")); err == nil && n >= 0 {
+			return now.AddDate(0, 0, -n), nil
+		}
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	for _, layout := range []string{"15:04", "15:04:05"} {
+		if t, err := time.ParseInLocation(layout, s, now.Location()); err == nil {
+			y, m, d := now.Date()
+			return time.Date(y, m, d, t.Hour(), t.Minute(), t.Second(), 0, now.Location()), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("can't read %q as a time: use 30m, 2h, 1d, 14:05 or an RFC 3339 timestamp", s)
+}
+
+func sinceText(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return " since " + t.Local().Format("2006-01-02 15:04:05")
+}
+
+// when shows a time compactly: clock only for today, date and clock
+// otherwise.
+func when(t, now time.Time) string {
+	if t.IsZero() {
+		return "unknown"
+	}
+	t, now = t.Local(), now.Local()
+	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
+		return t.Format("15:04:05")
+	}
+	return t.Format("2006-01-02 15:04:05")
+}
+
+func clip(s string) string {
+	if len(s) <= MaxRawBytes {
+		return s
+	}
+	return s[:MaxRawBytes] + " …(cut)"
+}
+
+func indent(s, pad string) string { return strings.ReplaceAll(s, "\n", "\n"+pad) }
+
+func sortByLastSeen(ps []patterns.Pattern) {
+	sort.SliceStable(ps, func(i, j int) bool { return ps[i].LastSeen.After(ps[j].LastSeen) })
+}
+
+func joinKeys(m map[string]bool) string {
+	if len(m) == 0 {
+		return "unknown sources"
+	}
+	var ks []string
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return strings.Join(ks, ", ")
+}
+
+func commas(n int) string {
+	s := strconv.Itoa(n)
+	var out []byte
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	return string(out)
+}

@@ -1,0 +1,145 @@
+package query
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/store"
+)
+
+var now = time.Date(2026, 12, 9, 14, 0, 0, 0, time.Local)
+
+type fakeSource struct {
+	ps    []patterns.Pattern
+	lines []store.Line
+}
+
+func (f *fakeSource) Patterns(context.Context) ([]patterns.Pattern, error) { return f.ps, nil }
+
+func (f *fakeSource) Lines(_ context.Context, id, limit int) ([]store.Line, error) {
+	var out []store.Line
+	for _, l := range f.lines {
+		if l.PatternID == id && len(out) < limit {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeSource) SearchLines(_ context.Context, text string, skip []int, limit int) ([]store.Line, error) {
+	var out []store.Line
+	for _, l := range f.lines {
+		skipped := false
+		for _, id := range skip {
+			skipped = skipped || id == l.PatternID
+		}
+		if !skipped && strings.Contains(strings.ToLower(l.Raw), strings.ToLower(text)) && len(out) < limit {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+func service() *Service {
+	src := &fakeSource{
+		ps: []patterns.Pattern{
+			{ID: 1, Template: "Entering function getUser with id <num>", Count: 900, Level: "DEBUG",
+				FirstSeen: now.Add(-3 * time.Hour), LastSeen: now, Source: "/app/app.log", First: 1},
+			{ID: 2, Template: "Payment timeout for order <num> after <num>ms", Count: 3, Level: "ERROR", IsError: true,
+				FirstSeen: now.Add(-20 * time.Minute), LastSeen: now.Add(-5 * time.Minute), Source: "/app/app.log", First: 902,
+				Sample: "ERROR Payment timeout for order 14963 after 30000ms\n\tat Gateway.charge(Gateway.java:88)"},
+			{ID: 3, Template: "db pool exhausted", Count: 1, Level: "ERROR", IsError: true,
+				FirstSeen: now.Add(-2 * time.Hour), LastSeen: now.Add(-2 * time.Hour), Source: "/app/app.log", First: 50},
+		},
+		lines: []store.Line{
+			{PatternID: 2, Seen: now.Add(-5 * time.Minute), Source: "/app/app.log", Line: 1500,
+				Raw: "ERROR Payment timeout for order 14963 req=abc123 after 30000ms"},
+			{PatternID: 1, Seen: now.Add(-5 * time.Minute), Source: "/app/app.log", Line: 1499,
+				Raw: "DEBUG Entering function getUser with id 7 req=abc123"},
+		},
+	}
+	s := New(src)
+	s.Now = func() time.Time { return now }
+	return s
+}
+
+func mustContain(t *testing.T, got string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in:\n%s", w, got)
+		}
+	}
+}
+
+func TestOverview(t *testing.T) {
+	got, err := service().Overview(context.Background(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "904 log lines in 3 patterns", "Error patterns (2)", "#2 3×", "... 1 more", "first at app.log:902")
+	if strings.Index(got, "Payment timeout") > strings.Index(got, "db pool exhausted") {
+		t.Error("most recent error should come first")
+	}
+}
+
+func TestErrorsSince(t *testing.T) {
+	got, err := service().Errors(context.Background(), "1h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "1 error pattern(s) since", "Payment timeout", "Gateway.java:88")
+	if strings.Contains(got, "db pool") {
+		t.Error("error last seen 2h ago should be left out of the last hour")
+	}
+}
+
+func TestNewPatterns(t *testing.T) {
+	got, err := service().NewPatterns(context.Background(), "30m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "1 new pattern(s)", "Payment timeout")
+	if _, err := service().NewPatterns(context.Background(), ""); err == nil {
+		t.Error("want an error when since is missing")
+	}
+}
+
+func TestPatternLinesAndSearch(t *testing.T) {
+	s := service()
+	got, err := s.PatternLines(context.Background(), 2, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "app.log:1500", "req=abc123")
+	if _, err := s.PatternLines(context.Background(), 99, 5); err == nil {
+		t.Error("want an error for an unknown pattern")
+	}
+
+	got, _ = s.Search(context.Background(), "ABC123", 10, false)
+	mustContain(t, got, "2 line(s)")
+	got, _ = s.Search(context.Background(), "abc123", 10, true)
+	mustContain(t, got, "1 line(s)", "Payment timeout")
+}
+
+func TestParseSince(t *testing.T) {
+	cases := map[string]time.Time{
+		"":                          {},
+		"90m":                       now.Add(-90 * time.Minute),
+		"2d":                        now.AddDate(0, 0, -2),
+		"13:30":                     time.Date(2026, 12, 9, 13, 30, 0, 0, time.Local),
+		"2026-12-09T08:00:00+00:00": time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC),
+	}
+	for in, want := range cases {
+		got, err := ParseSince(in, now)
+		if err != nil || !got.Equal(want) {
+			t.Errorf("ParseSince(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	if _, err := ParseSince("yesterday-ish", now); err == nil {
+		t.Error("want an error for unreadable input")
+	}
+}
