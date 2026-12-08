@@ -126,3 +126,62 @@ func TestFixBranchCommitsEachFinding(t *testing.T) {
 		t.Errorf("dirty tree: err = %v", err)
 	}
 }
+
+func TestFixEveryServiceWithRepos(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "test")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "test@example.com")
+	}
+	tmp := t.TempDir()
+	newRepo := func(dir, file, body string) {
+		t.Helper()
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644)
+		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"commit", "-q", "-m", "init"}} {
+			if _, err := fix.Exec(dir, "", "git", args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	repos := filepath.Join(tmp, "src")
+	// orders is checked out already; payments only exists upstream.
+	newRepo(filepath.Join(repos, "orders"), "orders.py", "def run(items):\n    for it in items:\n        logger.info(\"reserving stock line %s\", it.sku)\n")
+	newRepo(filepath.Join(tmp, "upstream", "payments"), "pay.go",
+		"package pay\n\nfunc charge(items []Item) {\n\tfor _, it := range items {\n\t\tslog.Info(\"charging card line\", \"item\", it.ID)\n\t}\n}\n")
+
+	var b strings.Builder
+	for i := 0; i < 60; i++ {
+		tr := fmt.Sprintf("trace_id=%016x", i+1)
+		for k := 0; k < 4; k++ {
+			fmt.Fprintf(&b, `{"msg":"reserving stock line SKU-%d %s","app":"orders","level":"info"}`+"\n", k, tr)
+			fmt.Fprintf(&b, `{"msg":"charging card line item=%d %s","app":"payments","level":"info"}`+"\n", k, tr)
+		}
+		fmt.Fprintf(&b, `{"msg":"order %d placed %s","app":"orders","level":"info"}`+"\n", i, tr)
+	}
+	logs := filepath.Join(tmp, "app.log")
+	os.WriteFile(logs, []byte(b.String()), 0o644)
+
+	var out, errb bytes.Buffer
+	err := runFix([]string{"--repos", repos, "--clone", "file://" + filepath.Join(tmp, "upstream") + "/{service}",
+		"--branch", "--name", "quell/test", logs}, strings.NewReader(""), &out, &errb, fix.Exec)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errb.String())
+	}
+	for svc, file := range map[string]string{"orders": "orders.py", "payments": "pay.go"} {
+		body, err := os.ReadFile(filepath.Join(repos, svc, file))
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", svc, err, errb.String())
+		}
+		if !strings.Contains(string(body), "Debug(") && !strings.Contains(string(body), ".debug(") {
+			t.Errorf("%s/%s not changed:\n%s\nstderr:\n%s", svc, file, body, errb.String())
+		}
+	}
+	if !strings.Contains(errb.String(), "cloning file://") {
+		t.Errorf("payments should have been cloned:\n%s", errb.String())
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/garimatanejaa/quell/internal/codemap"
+	"github.com/garimatanejaa/quell/internal/fix"
 	"github.com/garimatanejaa/quell/internal/noise"
 	"github.com/garimatanejaa/quell/internal/patterns"
 )
@@ -139,4 +140,106 @@ func (s *Service) MatchCode(ctx context.Context, patternID int, hits []codemap.S
 		fmt.Fprintf(&b, "  %s:%d  %s\n", l.File, l.Line, l.Text)
 	}
 	return b.String(), nil
+}
+
+// FixCode works out the edit for one noise finding from code-search hits,
+// so an agent can change the code in whichever repository the hits came
+// from, without Quell needing a checkout. patternID is the first pattern
+// of a quell_noise finding.
+func (s *Service) FixCode(ctx context.Context, patternID int, hits []codemap.Snippet) (string, error) {
+	if len(hits) == 0 {
+		return "", errors.New("pass the code-search hits: each with file, code, and the line the code starts on")
+	}
+	saved, err := s.Src.Patterns(ctx)
+	if err != nil {
+		return "", err
+	}
+	ps := make([]*patterns.Pattern, len(saved))
+	for i := range saved {
+		ps[i] = &saved[i]
+	}
+	rep := noise.Analyze(ps, noise.Options{})
+	var f *noise.Finding
+	for i := range rep.Findings {
+		if rep.Findings[i].Kind != noise.ConstantField && rep.Findings[i].Patterns[0].ID == patternID {
+			f = &rep.Findings[i]
+			break
+		}
+	}
+	if f == nil {
+		for _, g := range rep.Findings {
+			if g.Kind == noise.Duplicate && g.Patterns[1].ID == patternID {
+				return "", fmt.Errorf("#%d is the line to keep; the duplicate to change is #%d", patternID, g.Patterns[0].ID)
+			}
+		}
+		return "", fmt.Errorf("#%d is not a quell_noise finding Quell can change (fields that never change are for review)", patternID)
+	}
+	p := f.Patterns[0]
+	if p.Service != "" {
+		var own []codemap.Snippet
+		for _, h := range hits {
+			if strings.EqualFold(h.Repo, p.Service) {
+				own = append(own, h)
+			}
+		}
+		if len(own) > 0 && len(codemap.Rank(p.Template, p.Logger, own, 1)) > 0 {
+			hits = own
+		}
+	}
+	locs := codemap.Rank(p.Template, p.Logger, hits, 3)
+	if len(locs) == 0 {
+		return fmt.Sprintf("None of the %d hits is a log statement that writes #%d %s. Search again with fewer words.\n", len(hits), p.ID, p.Template), nil
+	}
+	if len(locs) > 1 {
+		var b strings.Builder
+		fmt.Fprintf(&b, "#%d matches more than one statement; change the right one by hand:\n", p.ID)
+		for _, l := range locs {
+			fmt.Fprintf(&b, "  %s:%d  %s\n", l.File, l.Line, l.Text)
+		}
+		return b.String(), nil
+	}
+	loc := locs[0]
+	for _, h := range hits {
+		name := h.File
+		if h.Repo != "" {
+			name = h.Repo + ":" + h.File
+		}
+		start := max(h.Line, 1)
+		lines := strings.Split(h.Code, "\n")
+		if name != loc.File || loc.Line < start || loc.Line >= start+len(lines) {
+			continue
+		}
+		c, why := fix.At(*f, rep.Lines, h.File, lines, loc.Line-start)
+		if why != "" {
+			return fmt.Sprintf("#%d is written at %s:%d, but Quell won't change it automatically: %s.\n", p.ID, loc.File, loc.Line, why), nil
+		}
+		return describeChange(c, h.Repo, loc.Line), nil
+	}
+	return "", fmt.Errorf("internal error: no hit holds %s:%d", loc.File, loc.Line)
+}
+
+func describeChange(c fix.Change, repo string, line int) string {
+	var b strings.Builder
+	where := c.File
+	if repo != "" {
+		where = repo + ": " + c.File
+	}
+	fmt.Fprintf(&b, "%s\nFile: %s, line %d\n", c.Title, where, line)
+	b.WriteString("Replace these lines:\n")
+	for _, l := range c.Old {
+		fmt.Fprintf(&b, "  %s\n", l)
+	}
+	if len(c.New) == 0 {
+		b.WriteString("with nothing (delete them).\n")
+	} else {
+		b.WriteString("with:\n")
+		for _, l := range c.New {
+			fmt.Fprintf(&b, "  %s\n", l)
+		}
+	}
+	if c.Finding.Kind == noise.HighVolume {
+		b.WriteString("Note: this hides the line in production logs; check nobody relies on it.\n")
+	}
+	fmt.Fprintf(&b, "Commit message:\n  %s\n\n  %s\n", c.Title, strings.ReplaceAll(c.Body, "\n", "\n  "))
+	return b.String()
 }

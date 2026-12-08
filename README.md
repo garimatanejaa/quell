@@ -31,14 +31,11 @@ Early development. Working today:
 - `quell import`: reads finished logs into the database, such as a folder of S3 or CloudWatch exports. Gzipped files are unpacked (by content, whatever their names). Importing the same folder again only reads new files. `patterns`, `noise` and `fix` read folders and `.gz` files directly too.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
-- `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`).
+- `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`). With `--repos <folder>` it fixes every service at once, each in its own checkout, and `--clone <url>` fetches only the repositories that need a change. A duplicate that says something the kept line doesn't is listed for review instead of deleted.
 
 ## Roadmap
 
-Next, in order:
-
-1. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
-2. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), and a run on an hour of logs from several services.
+Next: run the head-to-head test in [`bench/`](bench/README.md) (a bug planted in an hour of logs from five services; Claude Code with raw logs versus with Quell: tokens, turns, right cause) and publish the numbers, then run Quell on an hour of real logs from several services.
 
 Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
 
@@ -85,6 +82,8 @@ quell fix app.log | git apply         # apply it
 quell fix --branch app.log            # a new branch, one commit per change
 quell fix --pr app.log                # ...then push it and open a pull request (needs gh)
 quell fix --demote --pr app.log       # also lower high-volume lines to DEBUG
+quell fix --repos ~/src --pr s3-export/                                  # every service, each in ~/src/<service>
+quell fix --repos ~/src --clone https://github.com/acme/{service} --pr s3-export/   # clone the ones you don't have
 ```
 
 `quell fix` only edits a statement it can find in exactly one place, and skips a change it can't make safely (a log call that is the body of an `if` without braces, a logger with no DEBUG level), saying why. Removing a line can leave a variable unused, so build and run your tests before merging.
@@ -146,10 +145,11 @@ Keep `quell watch` running on your logs, or `quell import` an export. Claude Cod
 | `quell_trace` | Every line of one request (trace ID) from all services, in time order, with the time since it began |
 | `quell_noise` | Log lines worth removing, biggest savings first, each with its code location or a code query |
 | `quell_match_code` | Given hits from any code-search tool, the exact file and line that writes a pattern |
+| `quell_fix_code` | Given hits from any code-search tool, the exact edit that fixes a noise finding, in whichever repository it lives, with a commit message |
 
 Answers are short plain text, so the agent spends tokens on the problem, not on log noise.
 
-**Finding the code behind a pattern.** If the agent also has a code-search MCP server (any code index), Quell needs no setup: `quell_noise` gives each finding a code query, the agent runs it there, and `quell_match_code` turns the hits into an exact file and line. Without one, start Quell with a local checkout, `quell mcp --repo <folder>`, and it searches the code itself (no extra model tokens, though a checkout can differ from what's deployed). With neither, the agent has to search repos by hand, which is slower and costs many more tokens; Quell says so in its answer.
+**Finding the code behind a pattern.** If the agent also has a code-search MCP server (any code index), Quell needs no setup: `quell_noise` gives each finding a code query, the agent runs it there, and `quell_match_code` turns the hits into an exact file and line (`quell_fix_code` into the edit itself), so the agent can fix noise in any service without Quell checking anything out. Without one, start Quell with a local checkout, `quell mcp --repo <folder>`, and it searches the code itself (no extra model tokens, though a checkout can differ from what's deployed). With neither, the agent has to search repos by hand, which is slower and costs many more tokens; Quell says so in its answer.
 
 ## Your secrets stay out
 

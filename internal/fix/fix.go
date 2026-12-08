@@ -130,50 +130,14 @@ func Build(rep noise.Report, ix *codemap.Index, opt Options) Plan {
 			skip(f, where, err.Error())
 			continue
 		}
-		start := loc.Line - 1
-		if start >= len(lines) {
-			skip(f, where, "file changed since it was read")
+		c, why := At(f, rep.Lines, loc.File, lines, loc.Line-1)
+		if strings.HasPrefix(why, ReviewPrefix) {
+			plan.Review = append(plan.Review, Note{Finding: f, Template: p.Template, Where: where, Reason: strings.TrimPrefix(why, ReviewPrefix)})
 			continue
 		}
-		end := codemap.StatementEnd(lines, start)
-		old := append([]string(nil), lines[start:end+1]...)
-		lang := language(loc.File)
-
-		c := Change{Finding: f, File: loc.File, Line: loc.Line, Old: old}
-		switch f.Kind {
-		case noise.Duplicate:
-			repl, why := deletion(lines, start, end, lang)
-			if why != "" {
-				skip(f, where, why)
-				continue
-			}
-			c.Action, c.New = Delete, repl
-			c.Title = "Remove duplicate log line in " + filepath.Base(loc.File)
-			c.Body = duplicateBody(f, p)
-		case noise.PerRequestLoop, noise.HighVolume:
-			if p.Level == "DEBUG" || p.Level == "TRACE" {
-				skip(f, where, "already logged at "+p.Level+"; the log level in production lets it through")
-				continue
-			}
-			first, why := demote(lines[start], lang)
-			if why != "" {
-				skip(f, where, why)
-				continue
-			}
-			c.Action = Demote
-			c.New = append([]string{first}, old[1:]...)
-			if f.Kind == noise.PerRequestLoop {
-				c.Title = "Log per-item line at DEBUG in " + filepath.Base(loc.File)
-				c.Body = fmt.Sprintf("`%s`\n\n%s Lowered to DEBUG; consider one summary line per request instead (counts, totals).", p.Template, f.Why)
-			} else {
-				c.Title = "Log high-volume line at DEBUG in " + filepath.Base(loc.File)
-				c.Body = fmt.Sprintf("`%s`\n\n%s Lowered to DEBUG, so production logs no longer carry it.", p.Template, f.Why)
-			}
-		default:
+		if why != "" {
+			skip(f, where, why)
 			continue
-		}
-		if f.Save > 0 && rep.Lines > 0 {
-			c.Body += fmt.Sprintf("\n\nSaves about %d lines (%.1f%%) in the analysed logs.", f.Save, 100*float64(f.Save)/float64(rep.Lines))
 		}
 		taken[where] = true
 		plan.Changes = append(plan.Changes, c)
@@ -181,33 +145,132 @@ func Build(rep noise.Report, ix *codemap.Index, opt Options) Plan {
 	return plan
 }
 
+// At plans the change for finding f to the log statement starting at
+// lines[start] (0-based) of file, or says why it can't be made safely.
+// lines may be a whole file or a snippet of one, such as a code-search
+// hit; total is the number of log lines analysed, for the savings note.
+func At(f noise.Finding, total int, file string, lines []string, start int) (Change, string) {
+	p := f.Patterns[0]
+	if start < 0 || start >= len(lines) {
+		return Change{}, "file changed since it was read"
+	}
+	end := codemap.StatementEnd(lines, start)
+	lang := language(file)
+
+	c := Change{Finding: f, File: file, Line: start + 1}
+	switch f.Kind {
+	case noise.Duplicate:
+		if extra := extraWords(p.Template, f.Patterns[1].Template); len(extra) > 0 {
+			return Change{}, ReviewPrefix + "it also says " + strings.Join(extra, ", ") +
+				", which the line kept doesn't; move that into the kept line, then delete it"
+		}
+		repl, why := deletion(lines, start, end, lang)
+		if why != "" {
+			return Change{}, why
+		}
+		if len(repl) == 0 {
+			start, end = withBlankLine(lines, start, end)
+		}
+		c.Old = append([]string(nil), lines[start:end+1]...)
+		c.Action, c.New = Delete, repl
+		c.Title = "Remove duplicate log line in " + filepath.Base(file)
+		c.Body = duplicateBody(f, p)
+	case noise.PerRequestLoop, noise.HighVolume:
+		if p.Level == "DEBUG" || p.Level == "TRACE" {
+			return Change{}, "already logged at " + p.Level + "; the log level in production lets it through"
+		}
+		first, why := demote(lines[start], lang)
+		if why != "" {
+			return Change{}, why
+		}
+		// Only the call's first line changes; its arguments stay as they are.
+		c.Action = Demote
+		c.Old, c.New = []string{lines[start]}, []string{first}
+		if f.Kind == noise.PerRequestLoop {
+			c.Title = "Log per-item line at DEBUG in " + filepath.Base(file)
+			c.Body = fmt.Sprintf("`%s`\n\n%s Lowered to DEBUG; consider one summary line per request instead (counts, totals).", p.Template, f.Why)
+		} else {
+			c.Title = "Log high-volume line at DEBUG in " + filepath.Base(file)
+			c.Body = fmt.Sprintf("`%s`\n\n%s Lowered to DEBUG, so production logs no longer carry it.", p.Template, f.Why)
+		}
+	default:
+		return Change{}, "this kind of finding is for review, not an automatic change"
+	}
+	if f.Save > 0 && total > 0 {
+		c.Body += fmt.Sprintf("\n\nSaves about %d lines (%.1f%%) in the analysed logs.", f.Save, 100*float64(f.Save)/float64(total))
+	}
+	return c, ""
+}
+
+// ReviewPrefix starts the reason At gives for a change a person should
+// make: one Quell could make, but that would lose something.
+const ReviewPrefix = "for review: "
+
+// withBlankLine widens a deletion to one blank line next to it, when
+// deleting the statement alone would leave two blank lines together or a
+// blank line at the start or end of a block.
+func withBlankLine(lines []string, start, end int) (int, int) {
+	blank := func(i int) bool { return i >= 0 && i < len(lines) && strings.TrimSpace(lines[i]) == "" }
+	opens := func(i int) bool {
+		t := strings.TrimSpace(stripComment(lines[i]))
+		return strings.HasSuffix(t, "{") || strings.HasSuffix(t, ":") || strings.HasSuffix(t, "(")
+	}
+	closes := func(i int) bool {
+		t := strings.TrimSpace(lines[i])
+		return strings.HasPrefix(t, "}") || strings.HasPrefix(t, ")")
+	}
+	switch {
+	case blank(end+1) && (start == 0 || blank(start-1) || opens(start-1) || end+2 >= len(lines) || closes(end+2)):
+		return start, end + 1
+	case blank(start-1) && (end+1 >= len(lines) || closes(end+1)):
+		return start - 1, end
+	}
+	return start, end
+}
+
+func stripComment(l string) string {
+	if i := strings.Index(l, "//"); i >= 0 && !strings.Contains(l[:i], `"`) {
+		return l[:i]
+	}
+	return l
+}
+
 func duplicateBody(f noise.Finding, gone *patterns.Pattern) string {
 	kept := f.Patterns[1]
-	b := fmt.Sprintf("Removed: `%s`\nKept:    `%s`\n\n%s The kept line says the same thing.", gone.Template, kept.Template, f.Why)
-	if extra := extraWords(gone.Template, kept.Template); len(extra) > 0 {
-		b += "\n\nCheck: the removed line also mentioned " + strings.Join(extra, ", ") + "; move it into the kept line if it matters."
-	}
-	return b
+	return fmt.Sprintf("Removed: `%s`\nKept:    `%s`\n\n%s The kept line says the same thing.", gone.Template, kept.Template, f.Why)
 }
 
 var wordRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9_]+`)
 
 // extraWords are words in a that b lacks, ignoring placeholders and
-// tense, so "Evicting" vs "Evicted" doesn't count.
+// word endings, so "Evicting" vs "Evicted" and "partnerId" vs "partners"
+// don't count.
 func extraWords(a, b string) []string {
-	have := map[string]bool{}
+	var have []string
 	for _, w := range wordRe.FindAllString(b, -1) {
-		have[stem(w)] = true
+		have = append(have, stem(w))
 	}
 	var out []string
 	seen := map[string]bool{}
 	for _, w := range wordRe.FindAllString(a, -1) {
 		switch w {
-		case "num", "hex", "uuid", "ip", "email", "time", "date", "secret", "card":
+		case "num", "hex", "uuid", "ip", "email", "time", "date", "secret", "card",
+			"for", "the", "and", "with", "from", "to", "of", "in", "on", "at", "is":
 			continue
 		}
-		if s := stem(w); !have[s] && !seen[s] {
-			seen[s] = true
+		s := stem(w)
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		found := false
+		for _, h := range have {
+			if h == s || (len(h) >= 5 && len(s) >= 5 && (strings.HasPrefix(h, s) || strings.HasPrefix(s, h))) {
+				found = true
+				break
+			}
+		}
+		if !found {
 			out = append(out, w)
 		}
 	}

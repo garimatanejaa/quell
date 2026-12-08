@@ -125,7 +125,7 @@ func TestVolumeIsPerService(t *testing.T) {
 	}
 	r := analyze(t, b.String())
 	for _, f := range r.Findings {
-		if f.Kind == HighVolume && f.Service == "small" && strings.Contains(f.Why, "small's lines") {
+		if f.Kind == HighVolume && f.Service == "small" && strings.Contains(f.Why, "the lines from small") {
 			return
 		}
 	}
