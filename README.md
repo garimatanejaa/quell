@@ -1,0 +1,82 @@
+# Quell
+
+Quell turns noisy logs into a short list of patterns that you and your coding agents can actually debug with.
+
+AI coding tools add log lines everywhere: "Entering function…", "Got response: {…}", debug prints nobody removes. When something breaks, `grep` returns thousands of those around the few lines that matter, and an agent like Claude Code burns its context reading them. Quell groups lines that are the same message with different values, so 50,000 lines become a few dozen patterns and the rare errors stand out.
+
+```console
+$ quell patterns --errors app.log
+quell: 1,804 lines → 10 patterns (180× smaller)
+
+  COUNT   SHARE  LEVEL  PATTERN
+!     3    0.2%  ERROR  Payment timeout for order <num> after <num>ms
+
+$ quell patterns -n 4 app.log
+quell: 1,804 lines → 10 patterns (180× smaller)
+
+  COUNT   SHARE  LEVEL  PATTERN
+    648   35.9%  DEBUG  Entering function getUser with id <num>
+    363   20.1%  INFO   Fetching user <num> from cache
+    253   14.0%  DEBUG  Got response: {"id": <num>, "status": "ok", "items": <num>}
+    189   10.5%  INFO   GET /api/v1/users/<num>/orders <num> <num>ms
+```
+
+## Status
+
+Early development. Working today:
+
+- `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines, masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
+
+Planned for v0.1:
+
+- `quell watch` for local files and Docker containers, with patterns stored in SQLite
+- an MCP server, so Claude Code and Codex can ask "what errors started after the deploy?"
+- a noise report that traces each noisy pattern to the line of code that writes it
+- fix PRs, opened through the GitHub CLI, that remove or quiet those lines
+- a local web page with the same views
+
+## Install
+
+From source, with Go 1.24 or later:
+
+```sh
+go install github.com/garimatanejaa/quell/cmd/quell@latest
+```
+
+## Usage
+
+```sh
+quell patterns app.log                    # top 20 patterns
+quell patterns -n 0 app.log               # every pattern
+quell patterns --errors app.log           # only patterns that look like errors
+quell patterns --samples app.log          # one example line under each pattern
+quell patterns --json app.log             # machine-readable output
+npm run dev 2>&1 | quell patterns         # read from a pipe
+docker logs api 2>&1 | quell patterns     # any container's logs
+```
+
+A `!` in the first column marks patterns that look like errors.
+
+## Your secrets stay out
+
+Quell masks API keys, tokens, passwords, JWTs, cloud keys and card-like numbers before it groups, stores or prints anything. Example lines are masked the same way. Nothing leaves your machine.
+
+## How it works
+
+1. **Read.** Each log event becomes one record: stack-trace lines join the line above them, JSON lines are unpacked to their message and level.
+2. **Mask.** Secrets, then values (emails, UUIDs, timestamps, IPs, hex IDs, numbers) become placeholders like `<num>`, so `user 42` and `user 97` look the same.
+3. **Group.** Drain routes each masked line through a small tree (by length, then first words) and joins it to the most similar pattern. Words that differ become `<*>`.
+
+## Development
+
+```sh
+go vet ./... && go test ./...             # checks and tests
+go test -run '^$' -bench . -benchmem ./...  # benchmarks
+go build -o bin/quell ./cmd/quell         # builds ./bin/quell
+```
+
+`testdata/app.log` is a made-up service log with three payment timeouts buried in ~1,800 noisy lines; the CLI tests use it.
+
+## License
+
+MIT

@@ -1,0 +1,1813 @@
+2026-12-08T10:00:01.001Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:00:02.002Z DEBUG Got response: {"id": 1614, "status": "ok", "items": 4}
+2026-12-08T10:00:03.003Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 9}
+2026-12-08T10:00:04.004Z DEBUG Exiting function getUser
+2026-12-08T10:00:05.005Z INFO Fetching user 6146 from cache
+2026-12-08T10:00:06.006Z INFO request a78710461-x done
+2026-12-08T10:00:07.007Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:00:08.008Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:00:09.009Z INFO Fetching user 9858 from cache
+2026-12-08T10:00:10.010Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:00:11.011Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 6}
+2026-12-08T10:00:12.012Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 8}
+2026-12-08T10:00:13.013Z INFO GET /api/v1/users/7101/orders 200 11ms
+2026-12-08T10:00:14.014Z WARN slow query took 1470ms on table orders
+2026-12-08T10:00:15.015Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 1}
+2026-12-08T10:00:16.016Z INFO GET /api/v1/users/6146/orders 200 85ms
+2026-12-08T10:00:17.017Z INFO request d48197765-x done
+2026-12-08T10:00:18.018Z INFO Fetching user 8005 from cache
+2026-12-08T10:00:19.019Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:00:20.020Z INFO Fetching user 7867 from cache
+2026-12-08T10:00:21.021Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:00:22.022Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:00:23.023Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:00:24.024Z INFO Fetching user 2144 from cache
+2026-12-08T10:00:25.025Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:00:26.026Z INFO Fetching user 5744 from cache
+2026-12-08T10:00:27.027Z INFO cache miss for key user:2486
+2026-12-08T10:00:28.028Z DEBUG Exiting function getUser
+2026-12-08T10:00:29.029Z INFO GET /api/v1/users/2486/orders 200 48ms
+2026-12-08T10:00:30.030Z INFO cache miss for key user:9133
+2026-12-08T10:00:31.031Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:00:32.032Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:00:33.033Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:00:34.034Z DEBUG Exiting function getUser
+2026-12-08T10:00:35.035Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:00:36.036Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:00:37.037Z INFO Fetching user 3961 from cache
+2026-12-08T10:00:38.038Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:00:39.039Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 9}
+2026-12-08T10:00:40.040Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 1}
+2026-12-08T10:00:41.041Z INFO cache miss for key user:7867
+2026-12-08T10:00:42.042Z WARN slow query took 1893ms on table orders
+2026-12-08T10:00:43.043Z INFO Fetching user 2688 from cache
+2026-12-08T10:00:44.044Z INFO Fetching user 4622 from cache
+2026-12-08T10:00:45.045Z DEBUG Got response: {"id": 3363, "status": "ok", "items": 1}
+2026-12-08T10:00:46.046Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:00:47.047Z INFO Fetching user 8104 from cache
+2026-12-08T10:00:48.048Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:00:49.049Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:00:50.050Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:00:51.051Z WARN slow query took 1756ms on table orders
+2026-12-08T10:00:52.052Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:00:53.053Z DEBUG Got response: {"id": 8104, "status": "ok", "items": 3}
+2026-12-08T10:00:54.054Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:00:55.055Z DEBUG Got response: {"id": 2013, "status": "ok", "items": 8}
+2026-12-08T10:00:56.056Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:00:57.057Z INFO request d74477539-x done
+2026-12-08T10:00:58.058Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:00:59.059Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:01:00.060Z INFO GET /api/v1/users/4657/orders 200 64ms
+2026-12-08T10:01:01.061Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:01:02.062Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:01:03.063Z INFO Fetching user 6054 from cache
+2026-12-08T10:01:04.064Z INFO Fetching user 9711 from cache
+2026-12-08T10:01:05.065Z INFO GET /api/v1/users/3471/orders 200 41ms
+2026-12-08T10:01:06.066Z DEBUG Exiting function getUser
+2026-12-08T10:01:07.067Z DEBUG Exiting function getUser
+2026-12-08T10:01:08.068Z INFO Fetching user 6054 from cache
+2026-12-08T10:01:09.069Z INFO Fetching user 4517 from cache
+2026-12-08T10:01:10.070Z INFO Fetching user 7851 from cache
+2026-12-08T10:01:11.071Z INFO Fetching user 6924 from cache
+2026-12-08T10:01:12.072Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:01:13.073Z DEBUG Exiting function getUser
+2026-12-08T10:01:14.074Z DEBUG Exiting function getUser
+2026-12-08T10:01:15.075Z DEBUG Exiting function getUser
+2026-12-08T10:01:16.076Z INFO Fetching user 2408 from cache
+2026-12-08T10:01:17.077Z INFO GET /api/v1/users/2013/orders 200 6ms
+2026-12-08T10:01:18.078Z INFO Fetching user 2486 from cache
+2026-12-08T10:01:19.079Z DEBUG Got response: {"id": 2408, "status": "ok", "items": 6}
+2026-12-08T10:01:20.080Z DEBUG Exiting function getUser
+2026-12-08T10:01:21.081Z INFO request c20809644-x done
+2026-12-08T10:01:22.082Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:01:23.083Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:01:24.084Z INFO Fetching user 8104 from cache
+2026-12-08T10:01:25.085Z DEBUG Exiting function getUser
+2026-12-08T10:01:26.086Z INFO cache miss for key user:3363
+2026-12-08T10:01:27.087Z INFO GET /api/v1/users/2013/orders 200 13ms
+2026-12-08T10:01:28.088Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:01:29.089Z INFO GET /api/v1/users/1812/orders 200 28ms
+2026-12-08T10:01:30.090Z INFO cache miss for key user:3363
+2026-12-08T10:01:31.091Z INFO GET /api/v1/users/3181/orders 200 45ms
+2026-12-08T10:01:32.092Z DEBUG Exiting function getUser
+2026-12-08T10:01:33.093Z INFO Fetching user 6146 from cache
+2026-12-08T10:01:34.094Z INFO GET /api/v1/users/4622/orders 200 13ms
+2026-12-08T10:01:35.095Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:01:36.096Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:01:37.097Z INFO cache miss for key user:7101
+2026-12-08T10:01:38.098Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:01:39.099Z INFO request f57030900-x done
+2026-12-08T10:01:40.100Z INFO Fetching user 9313 from cache
+2026-12-08T10:01:41.101Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:01:42.102Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 9}
+2026-12-08T10:01:43.103Z WARN slow query took 1388ms on table orders
+2026-12-08T10:01:44.104Z DEBUG Exiting function getUser
+2026-12-08T10:01:45.105Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:01:46.106Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:01:47.107Z INFO GET /api/v1/users/2144/orders 200 44ms
+2026-12-08T10:01:48.108Z INFO Fetching user 4943 from cache
+2026-12-08T10:01:49.109Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:01:50.110Z INFO Fetching user 8628 from cache
+2026-12-08T10:01:51.111Z DEBUG Got response: {"id": 7867, "status": "ok", "items": 9}
+2026-12-08T10:01:52.112Z DEBUG Exiting function getUser
+2026-12-08T10:01:53.113Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:01:54.114Z INFO Fetching user 9313 from cache
+2026-12-08T10:01:55.115Z DEBUG Exiting function getUser
+2026-12-08T10:01:56.116Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:01:57.117Z INFO GET /api/v1/users/6305/orders 200 22ms
+2026-12-08T10:01:58.118Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:01:59.119Z INFO GET /api/v1/users/9974/orders 200 74ms
+2026-12-08T10:02:00.120Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:02:01.121Z INFO Fetching user 6054 from cache
+2026-12-08T10:02:02.122Z INFO GET /api/v1/users/3363/orders 200 16ms
+2026-12-08T10:02:03.123Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:02:04.124Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:02:05.125Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:02:06.126Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 2}
+2026-12-08T10:02:07.127Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:02:08.128Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 4}
+2026-12-08T10:02:09.129Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:02:10.130Z INFO Fetching user 2929 from cache
+2026-12-08T10:02:11.131Z INFO Fetching user 3363 from cache
+2026-12-08T10:02:12.132Z DEBUG Got response: {"id": 2144, "status": "ok", "items": 5}
+2026-12-08T10:02:13.133Z INFO cache miss for key user:2688
+2026-12-08T10:02:14.134Z DEBUG Exiting function getUser
+2026-12-08T10:02:15.135Z INFO Fetching user 1950 from cache
+2026-12-08T10:02:16.136Z INFO Fetching user 4622 from cache
+2026-12-08T10:02:17.137Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 7}
+2026-12-08T10:02:18.138Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:02:19.139Z INFO GET /api/v1/users/1968/orders 200 22ms
+2026-12-08T10:02:20.140Z DEBUG Got response: {"id": 8005, "status": "ok", "items": 6}
+2026-12-08T10:02:21.141Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:02:22.142Z WARN slow query took 949ms on table orders
+2026-12-08T10:02:23.143Z WARN slow query took 1315ms on table orders
+2026-12-08T10:02:24.144Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:02:25.145Z DEBUG Exiting function getUser
+2026-12-08T10:02:26.146Z INFO GET /api/v1/users/4517/orders 200 68ms
+2026-12-08T10:02:27.147Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:02:28.148Z INFO Fetching user 2408 from cache
+2026-12-08T10:02:29.149Z INFO GET /api/v1/users/9779/orders 200 5ms
+2026-12-08T10:02:30.150Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 8}
+2026-12-08T10:02:31.151Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:02:32.152Z INFO Fetching user 4657 from cache
+2026-12-08T10:02:33.153Z INFO Fetching user 7955 from cache
+2026-12-08T10:02:34.154Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:02:35.155Z INFO request a21282512-x done
+2026-12-08T10:02:36.156Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:02:37.157Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:02:38.158Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:02:39.159Z DEBUG Exiting function getUser
+2026-12-08T10:02:40.160Z DEBUG Exiting function getUser
+2026-12-08T10:02:41.161Z INFO Fetching user 4943 from cache
+2026-12-08T10:02:42.162Z INFO cache miss for key user:3961
+2026-12-08T10:02:43.163Z INFO Fetching user 4078 from cache
+2026-12-08T10:02:44.164Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:02:45.165Z INFO GET /api/v1/users/1791/orders 200 26ms
+2026-12-08T10:02:46.166Z INFO cache miss for key user:3181
+2026-12-08T10:02:47.167Z WARN slow query took 1799ms on table orders
+2026-12-08T10:02:48.168Z DEBUG Exiting function getUser
+2026-12-08T10:02:49.169Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 4}
+2026-12-08T10:02:50.170Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:02:51.171Z INFO Fetching user 6991 from cache
+2026-12-08T10:02:52.172Z INFO request d45951526-x done
+2026-12-08T10:02:53.173Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:02:54.174Z INFO GET /api/v1/users/6054/orders 200 17ms
+2026-12-08T10:02:55.175Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:02:56.176Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:02:57.177Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 9}
+2026-12-08T10:02:58.178Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:02:59.179Z INFO Fetching user 5744 from cache
+2026-12-08T10:03:00.180Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:03:01.181Z INFO request a12059721-x done
+2026-12-08T10:03:02.182Z INFO GET /api/v1/users/3471/orders 200 73ms
+2026-12-08T10:03:03.183Z INFO Fetching user 2408 from cache
+2026-12-08T10:03:04.184Z WARN slow query took 717ms on table orders
+2026-12-08T10:03:05.185Z DEBUG Exiting function getUser
+2026-12-08T10:03:06.186Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 9}
+2026-12-08T10:03:07.187Z INFO request c38881120-x done
+2026-12-08T10:03:08.188Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:03:09.189Z INFO GET /api/v1/users/8005/orders 200 20ms
+2026-12-08T10:03:10.190Z INFO request a27423955-x done
+2026-12-08T10:03:11.191Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:03:12.192Z DEBUG Exiting function getUser
+2026-12-08T10:03:13.193Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:03:14.194Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 7}
+2026-12-08T10:03:15.195Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 5}
+2026-12-08T10:03:16.196Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:03:17.197Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:03:18.198Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:03:19.199Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:03:20.200Z WARN slow query took 1620ms on table orders
+2026-12-08T10:03:21.201Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:03:22.202Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:03:23.203Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:03:24.204Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:03:25.205Z INFO Fetching user 2486 from cache
+2026-12-08T10:03:26.206Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:03:27.207Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:03:28.208Z DEBUG Exiting function getUser
+2026-12-08T10:03:29.209Z INFO Fetching user 9313 from cache
+2026-12-08T10:03:30.210Z INFO Fetching user 7468 from cache
+2026-12-08T10:03:31.211Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:03:32.212Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:03:33.213Z DEBUG Exiting function getUser
+2026-12-08T10:03:34.214Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 7}
+2026-12-08T10:03:35.215Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:03:36.216Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:03:37.217Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 3}
+2026-12-08T10:03:38.218Z DEBUG Exiting function getUser
+2026-12-08T10:03:39.219Z INFO cache miss for key user:8005
+2026-12-08T10:03:40.220Z INFO Fetching user 2028 from cache
+2026-12-08T10:03:41.221Z DEBUG Exiting function getUser
+2026-12-08T10:03:42.222Z INFO cache miss for key user:1950
+2026-12-08T10:03:43.223Z INFO Fetching user 8424 from cache
+2026-12-08T10:03:44.224Z DEBUG Exiting function getUser
+2026-12-08T10:03:45.225Z INFO GET /api/v1/users/7101/orders 200 90ms
+2026-12-08T10:03:46.226Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 2}
+2026-12-08T10:03:47.227Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:03:48.228Z INFO Fetching user 2028 from cache
+2026-12-08T10:03:49.229Z INFO Fetching user 2542 from cache
+2026-12-08T10:03:50.230Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 1}
+2026-12-08T10:03:51.231Z INFO Fetching user 2028 from cache
+2026-12-08T10:03:52.232Z INFO Fetching user 2144 from cache
+2026-12-08T10:03:53.233Z INFO Fetching user 6305 from cache
+2026-12-08T10:03:54.234Z INFO GET /api/v1/users/2186/orders 200 67ms
+2026-12-08T10:03:55.235Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:03:56.236Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:03:57.237Z INFO Fetching user 8628 from cache
+2026-12-08T10:03:58.238Z DEBUG Exiting function getUser
+2026-12-08T10:03:59.239Z INFO GET /api/v1/users/2144/orders 200 29ms
+2026-12-08T10:04:00.240Z INFO GET /api/v1/users/7851/orders 200 61ms
+2026-12-08T10:04:01.241Z DEBUG Exiting function getUser
+2026-12-08T10:04:02.242Z INFO Fetching user 2186 from cache
+2026-12-08T10:04:03.243Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:04:04.244Z DEBUG Got response: {"id": 7468, "status": "ok", "items": 4}
+2026-12-08T10:04:05.245Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 6}
+2026-12-08T10:04:06.246Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 5}
+2026-12-08T10:04:07.247Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 1}
+2026-12-08T10:04:08.248Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:04:09.249Z INFO request a39218321-x done
+2026-12-08T10:04:10.250Z INFO Fetching user 9133 from cache
+2026-12-08T10:04:11.251Z INFO Fetching user 8005 from cache
+2026-12-08T10:04:12.252Z INFO Fetching user 7867 from cache
+2026-12-08T10:04:13.253Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:04:14.254Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:04:15.255Z WARN slow query took 535ms on table orders
+2026-12-08T10:04:16.256Z INFO Fetching user 7955 from cache
+2026-12-08T10:04:17.257Z WARN slow query took 1420ms on table orders
+2026-12-08T10:04:18.258Z INFO Fetching user 2486 from cache
+2026-12-08T10:04:19.259Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:04:20.260Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:04:21.261Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:04:22.262Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:04:23.263Z INFO Fetching user 2028 from cache
+2026-12-08T10:04:24.264Z INFO GET /api/v1/users/6991/orders 200 32ms
+2026-12-08T10:04:25.265Z INFO cache miss for key user:9858
+2026-12-08T10:04:26.266Z INFO Fetching user 9858 from cache
+2026-12-08T10:04:27.267Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:04:28.268Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 7}
+2026-12-08T10:04:29.269Z INFO GET /api/v1/users/1968/orders 200 56ms
+2026-12-08T10:04:30.270Z INFO Fetching user 2013 from cache
+2026-12-08T10:04:31.271Z DEBUG Exiting function getUser
+2026-12-08T10:04:32.272Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:04:33.273Z DEBUG Exiting function getUser
+2026-12-08T10:04:34.274Z WARN slow query took 900ms on table orders
+2026-12-08T10:04:35.275Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:04:36.276Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:04:37.277Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:04:38.278Z INFO request e20254327-x done
+2026-12-08T10:04:39.279Z INFO cache miss for key user:7499
+2026-12-08T10:04:40.280Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:04:41.281Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:04:42.282Z DEBUG Exiting function getUser
+2026-12-08T10:04:43.283Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 3}
+2026-12-08T10:04:44.284Z INFO request d78580291-x done
+2026-12-08T10:04:45.285Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:04:46.286Z INFO GET /api/v1/users/7499/orders 200 57ms
+2026-12-08T10:04:47.287Z DEBUG Exiting function getUser
+2026-12-08T10:04:48.288Z INFO Fetching user 2028 from cache
+2026-12-08T10:04:49.289Z INFO Fetching user 2688 from cache
+2026-12-08T10:04:50.290Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:04:51.291Z INFO Fetching user 6146 from cache
+2026-12-08T10:04:52.292Z INFO GET /api/v1/users/9974/orders 200 85ms
+2026-12-08T10:04:53.293Z INFO Fetching user 7955 from cache
+2026-12-08T10:04:54.294Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:04:55.295Z INFO Fetching user 3363 from cache
+2026-12-08T10:04:56.296Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:04:57.297Z INFO GET /api/v1/users/8628/orders 200 86ms
+2026-12-08T10:04:58.298Z INFO Fetching user 4943 from cache
+2026-12-08T10:04:59.299Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:05:00.300Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 2}
+2026-12-08T10:05:01.301Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 2}
+2026-12-08T10:05:02.302Z INFO Fetching user 8104 from cache
+2026-12-08T10:05:03.303Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 8}
+2026-12-08T10:05:04.304Z INFO request d67367747-x done
+2026-12-08T10:05:05.305Z INFO Fetching user 1950 from cache
+2026-12-08T10:05:06.306Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:05:07.307Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 6}
+2026-12-08T10:05:08.308Z INFO Fetching user 2144 from cache
+2026-12-08T10:05:09.309Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:05:10.310Z INFO GET /api/v1/users/3471/orders 200 55ms
+2026-12-08T10:05:11.311Z INFO Fetching user 1812 from cache
+2026-12-08T10:05:12.312Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:05:13.313Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:05:14.314Z INFO Fetching user 1791 from cache
+2026-12-08T10:05:15.315Z WARN slow query took 757ms on table orders
+2026-12-08T10:05:16.316Z INFO Fetching user 9133 from cache
+2026-12-08T10:05:17.317Z INFO GET /api/v1/users/2028/orders 200 30ms
+2026-12-08T10:05:18.318Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:05:19.319Z INFO Fetching user 2144 from cache
+2026-12-08T10:05:20.320Z INFO Fetching user 1976 from cache
+2026-12-08T10:05:21.321Z DEBUG Exiting function getUser
+2026-12-08T10:05:22.322Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:05:23.323Z INFO GET /api/v1/users/3181/orders 200 63ms
+2026-12-08T10:05:24.324Z INFO Fetching user 7101 from cache
+2026-12-08T10:05:25.325Z INFO Fetching user 2186 from cache
+2026-12-08T10:05:26.326Z DEBUG Exiting function getUser
+2026-12-08T10:05:27.327Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:05:28.328Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:05:29.329Z INFO Fetching user 9313 from cache
+2026-12-08T10:05:30.330Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:05:31.331Z INFO GET /api/v1/users/6146/orders 200 61ms
+2026-12-08T10:05:32.332Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 1}
+2026-12-08T10:05:33.333Z INFO GET /api/v1/users/6305/orders 200 32ms
+2026-12-08T10:05:34.334Z INFO cache miss for key user:4078
+2026-12-08T10:05:35.335Z INFO GET /api/v1/users/1976/orders 200 19ms
+2026-12-08T10:05:36.336Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:05:37.337Z INFO Fetching user 2028 from cache
+2026-12-08T10:05:38.338Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:05:39.339Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:05:40.340Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:05:41.341Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:05:42.342Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:05:43.343Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:05:44.344Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:05:45.345Z DEBUG Got response: {"id": 3028, "status": "ok", "items": 4}
+2026-12-08T10:05:46.346Z INFO Fetching user 3363 from cache
+2026-12-08T10:05:47.347Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:05:48.348Z INFO GET /api/v1/users/1763/orders 200 42ms
+2026-12-08T10:05:49.349Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:05:50.350Z INFO cache miss for key user:9858
+2026-12-08T10:05:51.351Z INFO Fetching user 1976 from cache
+2026-12-08T10:05:52.352Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:05:53.353Z INFO cache miss for key user:3181
+2026-12-08T10:05:54.354Z INFO Fetching user 7851 from cache
+2026-12-08T10:05:55.355Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:05:56.356Z INFO Fetching user 1763 from cache
+2026-12-08T10:05:57.357Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:05:58.358Z INFO GET /api/v1/users/7955/orders 200 67ms
+2026-12-08T10:05:59.359Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:06:00.360Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:06:01.361Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:06:02.362Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:06:03.363Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:06:04.364Z INFO Fetching user 9974 from cache
+2026-12-08T10:06:05.365Z INFO cache miss for key user:1614
+2026-12-08T10:06:06.366Z INFO Fetching user 9858 from cache
+2026-12-08T10:06:07.367Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:06:08.368Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:06:09.369Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:06:10.370Z INFO request b65752022-x done
+2026-12-08T10:06:11.371Z INFO GET /api/v1/users/1791/orders 200 26ms
+2026-12-08T10:06:12.372Z INFO Fetching user 4622 from cache
+2026-12-08T10:06:13.373Z INFO cache miss for key user:8005
+2026-12-08T10:06:14.374Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:06:15.375Z WARN slow query took 1174ms on table orders
+2026-12-08T10:06:16.376Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:06:17.377Z INFO GET /api/v1/users/6054/orders 200 7ms
+2026-12-08T10:06:18.378Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 7}
+2026-12-08T10:06:19.379Z INFO request d32717819-x done
+2026-12-08T10:06:20.380Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:06:21.381Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:06:22.382Z WARN slow query took 753ms on table orders
+2026-12-08T10:06:23.383Z WARN slow query took 924ms on table orders
+2026-12-08T10:06:24.384Z INFO Fetching user 1812 from cache
+2026-12-08T10:06:25.385Z DEBUG Exiting function getUser
+2026-12-08T10:06:26.386Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:06:27.387Z INFO Fetching user 8005 from cache
+2026-12-08T10:06:28.388Z INFO Fetching user 7499 from cache
+2026-12-08T10:06:29.389Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:06:30.390Z INFO GET /api/v1/users/7499/orders 200 63ms
+2026-12-08T10:06:31.391Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 4}
+2026-12-08T10:06:32.392Z INFO GET /api/v1/users/2028/orders 200 8ms
+2026-12-08T10:06:33.393Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:06:34.394Z DEBUG Exiting function getUser
+2026-12-08T10:06:35.395Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:06:36.396Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:06:37.397Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:06:38.398Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:06:39.399Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:06:40.400Z INFO GET /api/v1/users/8628/orders 200 43ms
+2026-12-08T10:06:41.401Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:06:42.402Z INFO GET /api/v1/users/6146/orders 200 84ms
+2026-12-08T10:06:43.403Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:06:44.404Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:06:45.405Z WARN slow query took 1291ms on table orders
+2026-12-08T10:06:46.406Z INFO cache miss for key user:4943
+2026-12-08T10:06:47.407Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:06:48.408Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:06:49.409Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:06:50.410Z INFO GET /api/v1/users/9711/orders 200 80ms
+2026-12-08T10:06:51.411Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:06:52.412Z INFO Fetching user 3028 from cache
+2026-12-08T10:06:53.413Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:06:54.414Z INFO Fetching user 2408 from cache
+2026-12-08T10:06:55.415Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:06:56.416Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 8}
+2026-12-08T10:06:57.417Z INFO Fetching user 2688 from cache
+2026-12-08T10:06:58.418Z INFO request a19685828-x done
+2026-12-08T10:06:59.419Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 4}
+2026-12-08T10:07:00.420Z INFO Fetching user 2542 from cache
+2026-12-08T10:07:01.421Z INFO request b41433295-x done
+2026-12-08T10:07:02.422Z INFO Fetching user 1950 from cache
+2026-12-08T10:07:03.423Z INFO cache miss for key user:9974
+2026-12-08T10:07:04.424Z INFO GET /api/v1/users/2144/orders 200 88ms
+2026-12-08T10:07:05.425Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:07:06.426Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:07:07.427Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:07:08.428Z INFO GET /api/v1/users/4943/orders 200 28ms
+2026-12-08T10:07:09.429Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:07:10.430Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:07:11.431Z INFO cache miss for key user:7955
+2026-12-08T10:07:12.432Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:07:13.433Z INFO Fetching user 2186 from cache
+2026-12-08T10:07:14.434Z INFO Fetching user 2144 from cache
+2026-12-08T10:07:15.435Z DEBUG Got response: {"id": 7851, "status": "ok", "items": 2}
+2026-12-08T10:07:16.436Z INFO Fetching user 1976 from cache
+2026-12-08T10:07:17.437Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:07:18.438Z INFO cache miss for key user:3363
+2026-12-08T10:07:19.439Z DEBUG Exiting function getUser
+2026-12-08T10:07:20.440Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:07:21.441Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:07:22.442Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:07:23.443Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:07:24.444Z INFO Fetching user 2186 from cache
+2026-12-08T10:07:25.445Z INFO Fetching user 1614 from cache
+2026-12-08T10:07:26.446Z INFO GET /api/v1/users/4943/orders 200 88ms
+2026-12-08T10:07:27.447Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:07:28.448Z INFO GET /api/v1/users/2596/orders 200 47ms
+2026-12-08T10:07:29.449Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:07:30.450Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:07:31.451Z INFO request a90453242-x done
+2026-12-08T10:07:32.452Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 4}
+2026-12-08T10:07:33.453Z DEBUG Exiting function getUser
+2026-12-08T10:07:34.454Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 3}
+2026-12-08T10:07:35.455Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:07:36.456Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:07:37.457Z INFO Fetching user 9858 from cache
+2026-12-08T10:07:38.458Z INFO Fetching user 2186 from cache
+2026-12-08T10:07:39.459Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 3}
+2026-12-08T10:07:40.460Z INFO Fetching user 2028 from cache
+2026-12-08T10:07:41.461Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:07:42.462Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:07:43.463Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 7}
+2026-12-08T10:07:44.464Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:07:45.465Z INFO cache miss for key user:4078
+2026-12-08T10:07:46.466Z INFO Fetching user 1763 from cache
+2026-12-08T10:07:47.467Z INFO request c96500401-x done
+2026-12-08T10:07:48.468Z INFO Fetching user 2408 from cache
+2026-12-08T10:07:49.469Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:07:50.470Z INFO Fetching user 6305 from cache
+2026-12-08T10:07:51.471Z INFO Fetching user 4517 from cache
+2026-12-08T10:07:52.472Z INFO Fetching user 9779 from cache
+2026-12-08T10:07:53.473Z INFO Fetching user 7499 from cache
+2026-12-08T10:07:54.474Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:07:55.475Z DEBUG Got response: {"id": 1791, "status": "ok", "items": 7}
+2026-12-08T10:07:56.476Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 6}
+2026-12-08T10:07:57.477Z INFO Fetching user 8628 from cache
+2026-12-08T10:07:58.478Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:07:59.479Z INFO Fetching user 4517 from cache
+2026-12-08T10:08:00.480Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:08:01.481Z INFO GET /api/v1/users/9858/orders 200 28ms
+2026-12-08T10:08:02.482Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:08:03.483Z INFO request d52214961-x done
+2026-12-08T10:08:04.484Z DEBUG Got response: {"id": 1791, "status": "ok", "items": 7}
+2026-12-08T10:08:05.485Z INFO cache miss for key user:9779
+2026-12-08T10:08:06.486Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 3}
+2026-12-08T10:08:07.487Z INFO GET /api/v1/users/2028/orders 200 31ms
+2026-12-08T10:08:08.488Z INFO Fetching user 9974 from cache
+2026-12-08T10:08:09.489Z DEBUG Exiting function getUser
+2026-12-08T10:08:10.490Z DEBUG Got response: {"id": 1614, "status": "ok", "items": 1}
+2026-12-08T10:08:11.491Z WARN slow query took 820ms on table orders
+2026-12-08T10:08:12.492Z INFO Fetching user 1812 from cache
+2026-12-08T10:08:13.493Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:08:14.494Z DEBUG Exiting function getUser
+2026-12-08T10:08:15.495Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:08:16.496Z DEBUG Exiting function getUser
+2026-12-08T10:08:17.497Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:08:18.498Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:08:19.499Z INFO Fetching user 2596 from cache
+2026-12-08T10:08:20.500Z INFO GET /api/v1/users/2028/orders 200 86ms
+2026-12-08T10:08:21.501Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:08:22.502Z INFO Fetching user 2144 from cache
+2026-12-08T10:08:23.503Z INFO Fetching user 4374 from cache
+2026-12-08T10:08:24.504Z INFO Fetching user 2929 from cache
+2026-12-08T10:08:25.505Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:08:26.506Z INFO Fetching user 9858 from cache
+2026-12-08T10:08:27.507Z INFO GET /api/v1/users/5744/orders 200 61ms
+2026-12-08T10:08:28.508Z DEBUG Exiting function getUser
+2026-12-08T10:08:29.509Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:08:30.510Z INFO Fetching user 1950 from cache
+2026-12-08T10:08:31.511Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:08:32.512Z INFO Fetching user 5744 from cache
+2026-12-08T10:08:33.513Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:08:34.514Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:08:35.515Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:08:36.516Z INFO Fetching user 6146 from cache
+2026-12-08T10:08:37.517Z INFO GET /api/v1/users/1791/orders 200 51ms
+2026-12-08T10:08:38.518Z WARN slow query took 778ms on table orders
+2026-12-08T10:08:39.519Z DEBUG Exiting function getUser
+2026-12-08T10:08:40.520Z INFO GET /api/v1/users/9974/orders 200 17ms
+2026-12-08T10:08:41.521Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:08:42.522Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:08:43.523Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 4}
+2026-12-08T10:08:44.524Z DEBUG Exiting function getUser
+2026-12-08T10:08:45.525Z INFO GET /api/v1/users/9974/orders 200 23ms
+2026-12-08T10:08:46.526Z INFO cache miss for key user:3028
+2026-12-08T10:08:47.527Z INFO cache miss for key user:2486
+2026-12-08T10:08:48.528Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:08:49.529Z WARN slow query took 1483ms on table orders
+2026-12-08T10:08:50.530Z DEBUG Got response: {"id": 8104, "status": "ok", "items": 9}
+2026-12-08T10:08:51.531Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:08:52.532Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:08:53.533Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:08:54.534Z DEBUG Got response: {"id": 2486, "status": "ok", "items": 7}
+2026-12-08T10:08:55.535Z INFO GET /api/v1/users/4517/orders 200 36ms
+2026-12-08T10:08:56.536Z INFO GET /api/v1/users/6991/orders 200 9ms
+2026-12-08T10:08:57.537Z DEBUG Exiting function getUser
+2026-12-08T10:08:58.538Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 2}
+2026-12-08T10:08:59.539Z INFO request f62916199-x done
+2026-12-08T10:09:00.540Z INFO GET /api/v1/users/8628/orders 200 36ms
+2026-12-08T10:09:01.541Z INFO request e29622020-x done
+2026-12-08T10:09:02.542Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:09:03.543Z INFO Fetching user 9779 from cache
+2026-12-08T10:09:04.544Z DEBUG Got response: {"id": 1614, "status": "ok", "items": 1}
+2026-12-08T10:09:05.545Z DEBUG Exiting function getUser
+2026-12-08T10:09:06.546Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:09:07.547Z INFO cache miss for key user:7101
+2026-12-08T10:09:08.548Z INFO GET /api/v1/users/3028/orders 200 7ms
+2026-12-08T10:09:09.549Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:09:10.550Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 7}
+2026-12-08T10:09:11.551Z INFO Fetching user 2929 from cache
+2026-12-08T10:09:12.552Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:09:13.553Z DEBUG Got response: {"id": 7851, "status": "ok", "items": 1}
+2026-12-08T10:09:14.554Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:09:15.555Z INFO Fetching user 4078 from cache
+2026-12-08T10:09:16.556Z INFO Fetching user 2542 from cache
+2026-12-08T10:09:17.557Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:09:18.558Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:09:19.559Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:09:20.560Z DEBUG Exiting function getUser
+2026-12-08T10:09:21.561Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:09:22.562Z INFO GET /api/v1/users/2144/orders 200 60ms
+2026-12-08T10:09:23.563Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:09:24.564Z DEBUG Exiting function getUser
+2026-12-08T10:09:25.565Z INFO Fetching user 2486 from cache
+2026-12-08T10:09:26.566Z WARN slow query took 614ms on table orders
+2026-12-08T10:09:27.567Z DEBUG Exiting function getUser
+2026-12-08T10:09:28.568Z DEBUG Got response: {"id": 2013, "status": "ok", "items": 8}
+2026-12-08T10:09:29.569Z WARN slow query took 1509ms on table orders
+2026-12-08T10:09:30.570Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:09:31.571Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:09:32.572Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:09:33.573Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:09:34.574Z INFO cache miss for key user:1791
+2026-12-08T10:09:35.575Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:09:36.576Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 4}
+2026-12-08T10:09:37.577Z INFO Fetching user 9313 from cache
+2026-12-08T10:09:38.578Z DEBUG Got response: {"id": 6054, "status": "ok", "items": 9}
+2026-12-08T10:09:39.579Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 3}
+2026-12-08T10:09:40.580Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:09:41.581Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 8}
+2026-12-08T10:09:42.582Z INFO Fetching user 8005 from cache
+2026-12-08T10:09:43.583Z DEBUG Exiting function getUser
+2026-12-08T10:09:44.584Z INFO cache miss for key user:8628
+2026-12-08T10:09:45.585Z INFO GET /api/v1/users/9779/orders 200 60ms
+2026-12-08T10:09:46.586Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:09:47.587Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:09:48.588Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:09:49.589Z INFO cache miss for key user:4657
+2026-12-08T10:09:50.590Z WARN slow query took 1039ms on table orders
+2026-12-08T10:09:51.591Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:09:52.592Z DEBUG Got response: {"id": 2028, "status": "ok", "items": 7}
+2026-12-08T10:09:53.593Z INFO GET /api/v1/users/9133/orders 200 69ms
+2026-12-08T10:09:54.594Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:09:55.595Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:09:56.596Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:09:57.597Z INFO cache miss for key user:4943
+2026-12-08T10:09:58.598Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:09:59.599Z INFO GET /api/v1/users/4517/orders 200 44ms
+2026-12-08T10:10:00.600Z INFO cache miss for key user:2408
+2026-12-08T10:10:01.601Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 7}
+2026-12-08T10:10:02.602Z INFO cache miss for key user:2028
+2026-12-08T10:10:03.603Z DEBUG Exiting function getUser
+2026-12-08T10:10:04.604Z INFO Fetching user 3961 from cache
+2026-12-08T10:10:05.605Z DEBUG Got response: {"id": 6054, "status": "ok", "items": 1}
+2026-12-08T10:10:06.606Z WARN slow query took 978ms on table orders
+2026-12-08T10:10:07.607Z INFO cache miss for key user:4078
+2026-12-08T10:10:08.608Z INFO Fetching user 8104 from cache
+2026-12-08T10:10:09.609Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:10:10.610Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:10:11.611Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:10:12.612Z INFO cache miss for key user:9974
+2026-12-08T10:10:13.613Z INFO request f13856428-x done
+2026-12-08T10:10:14.614Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:10:15.615Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 1}
+2026-12-08T10:10:16.616Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:10:17.617Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:10:18.618Z INFO GET /api/v1/users/7101/orders 200 28ms
+2026-12-08T10:10:19.619Z INFO cache miss for key user:3961
+2026-12-08T10:10:20.620Z DEBUG Exiting function getUser
+2026-12-08T10:10:21.621Z INFO cache miss for key user:8424
+2026-12-08T10:10:22.622Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:10:23.623Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:10:24.624Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:10:25.625Z DEBUG Got response: {"id": 8424, "status": "ok", "items": 5}
+2026-12-08T10:10:26.626Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:10:27.627Z INFO GET /api/v1/users/2542/orders 200 85ms
+2026-12-08T10:10:28.628Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:10:29.629Z INFO Fetching user 4657 from cache
+2026-12-08T10:10:30.630Z INFO Fetching user 3471 from cache
+2026-12-08T10:10:31.631Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:10:32.632Z INFO Fetching user 8424 from cache
+2026-12-08T10:10:33.633Z INFO GET /api/v1/users/3028/orders 200 80ms
+2026-12-08T10:10:34.634Z INFO Fetching user 2929 from cache
+2026-12-08T10:10:35.635Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 1}
+2026-12-08T10:10:36.636Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:10:37.637Z INFO GET /api/v1/users/6054/orders 200 47ms
+2026-12-08T10:10:38.638Z INFO GET /api/v1/users/3363/orders 200 71ms
+2026-12-08T10:10:39.639Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:10:40.640Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 5}
+2026-12-08T10:10:41.641Z INFO Fetching user 4517 from cache
+2026-12-08T10:10:42.642Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:10:43.643Z INFO GET /api/v1/users/8424/orders 200 9ms
+2026-12-08T10:10:44.644Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:10:45.645Z INFO Fetching user 2542 from cache
+2026-12-08T10:10:46.646Z WARN slow query took 1713ms on table orders
+2026-12-08T10:10:47.647Z WARN slow query took 1555ms on table orders
+2026-12-08T10:10:48.648Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 3}
+2026-12-08T10:10:49.649Z DEBUG Exiting function getUser
+2026-12-08T10:10:50.650Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:10:51.651Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:10:52.652Z INFO GET /api/v1/users/2028/orders 200 65ms
+2026-12-08T10:10:53.653Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 2}
+2026-12-08T10:10:54.654Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:10:55.655Z INFO Fetching user 2542 from cache
+2026-12-08T10:10:56.656Z INFO cache miss for key user:4622
+2026-12-08T10:10:57.657Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:10:58.658Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:10:59.659Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:11:00.660Z INFO cache miss for key user:3181
+2026-12-08T10:11:01.661Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:11:02.662Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:11:03.663Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:11:04.664Z INFO GET /api/v1/users/2596/orders 200 80ms
+2026-12-08T10:11:05.665Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:11:06.666Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:11:07.667Z DEBUG Exiting function getUser
+2026-12-08T10:11:08.668Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 6}
+2026-12-08T10:11:09.669Z INFO Fetching user 4517 from cache
+2026-12-08T10:11:10.670Z INFO GET /api/v1/users/9711/orders 200 77ms
+2026-12-08T10:11:11.671Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:11:12.672Z DEBUG Got response: {"id": 7867, "status": "ok", "items": 4}
+2026-12-08T10:11:13.673Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:11:14.674Z INFO GET /api/v1/users/1968/orders 200 82ms
+2026-12-08T10:11:15.675Z INFO GET /api/v1/users/9313/orders 200 34ms
+2026-12-08T10:11:16.676Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:11:17.677Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:11:18.678Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:11:19.679Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:11:20.680Z INFO request b98301822-x done
+2026-12-08T10:11:21.681Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:11:22.682Z INFO request c49916943-x done
+2026-12-08T10:11:23.683Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:11:24.684Z DEBUG Got response: {"id": 2542, "status": "ok", "items": 2}
+2026-12-08T10:11:25.685Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:11:26.686Z INFO Fetching user 1812 from cache
+2026-12-08T10:11:27.687Z INFO Fetching user 6305 from cache
+2026-12-08T10:11:28.688Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 9}
+2026-12-08T10:11:29.689Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:11:30.690Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:11:31.691Z INFO GET /api/v1/users/2596/orders 200 3ms
+2026-12-08T10:11:32.692Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:11:33.693Z INFO GET /api/v1/users/3181/orders 200 78ms
+2026-12-08T10:11:34.694Z DEBUG Got response: {"id": 8628, "status": "ok", "items": 4}
+2026-12-08T10:11:35.695Z INFO GET /api/v1/users/4374/orders 200 85ms
+2026-12-08T10:11:36.696Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 4}
+2026-12-08T10:11:37.697Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:11:38.698Z INFO Fetching user 6991 from cache
+2026-12-08T10:11:39.699Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:11:40.700Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:11:41.701Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:11:42.702Z INFO GET /api/v1/users/4622/orders 200 83ms
+2026-12-08T10:11:43.703Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:11:44.704Z INFO Fetching user 3181 from cache
+2026-12-08T10:11:45.705Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 7}
+2026-12-08T10:11:46.706Z DEBUG Got response: {"id": 6054, "status": "ok", "items": 3}
+2026-12-08T10:11:47.707Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:11:48.708Z INFO Fetching user 6305 from cache
+2026-12-08T10:11:49.709Z INFO cache miss for key user:9858
+2026-12-08T10:11:50.710Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:11:51.711Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:11:52.712Z INFO GET /api/v1/users/8005/orders 200 28ms
+2026-12-08T10:11:53.713Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:11:54.714Z INFO Fetching user 4078 from cache
+2026-12-08T10:11:55.715Z INFO GET /api/v1/users/8104/orders 200 68ms
+2026-12-08T10:11:56.716Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 6}
+2026-12-08T10:11:57.717Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:11:58.718Z WARN slow query took 930ms on table orders
+2026-12-08T10:11:59.719Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:12:00.720Z INFO GET /api/v1/users/2929/orders 200 18ms
+2026-12-08T10:12:01.721Z INFO request c95573037-x done
+2026-12-08T10:12:02.722Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:12:03.723Z INFO Fetching user 1812 from cache
+2026-12-08T10:12:04.724Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:12:05.725Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 6}
+2026-12-08T10:12:06.726Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:12:07.727Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:12:08.728Z WARN slow query took 1579ms on table orders
+2026-12-08T10:12:09.729Z INFO request d72024233-x done
+2026-12-08T10:12:10.730Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:12:11.731Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:12:12.732Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:12:13.733Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 4}
+2026-12-08T10:12:14.734Z INFO Fetching user 9313 from cache
+2026-12-08T10:12:15.735Z DEBUG Exiting function getUser
+2026-12-08T10:12:16.736Z INFO Fetching user 1763 from cache
+2026-12-08T10:12:17.737Z INFO GET /api/v1/users/7955/orders 200 86ms
+2026-12-08T10:12:18.738Z INFO GET /api/v1/users/1950/orders 200 63ms
+2026-12-08T10:12:19.739Z INFO GET /api/v1/users/2013/orders 200 32ms
+2026-12-08T10:12:20.740Z INFO GET /api/v1/users/2486/orders 200 90ms
+2026-12-08T10:12:21.741Z INFO request f34949696-x done
+2026-12-08T10:12:22.742Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:12:23.743Z INFO GET /api/v1/users/6146/orders 200 48ms
+2026-12-08T10:12:24.744Z DEBUG Got response: {"id": 2144, "status": "ok", "items": 6}
+2026-12-08T10:12:25.745Z INFO Fetching user 3363 from cache
+2026-12-08T10:12:26.746Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 6}
+2026-12-08T10:12:27.747Z INFO cache miss for key user:9313
+2026-12-08T10:12:28.748Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:12:29.749Z INFO cache miss for key user:4078
+2026-12-08T10:12:30.750Z INFO Fetching user 1950 from cache
+2026-12-08T10:12:31.751Z DEBUG Got response: {"id": 2013, "status": "ok", "items": 1}
+2026-12-08T10:12:32.752Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:12:33.753Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 5}
+2026-12-08T10:12:34.754Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:12:35.755Z DEBUG Exiting function getUser
+2026-12-08T10:12:36.756Z INFO GET /api/v1/users/1614/orders 200 47ms
+2026-12-08T10:12:37.757Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:12:38.758Z INFO GET /api/v1/users/4622/orders 200 24ms
+2026-12-08T10:12:39.759Z INFO cache miss for key user:9974
+2026-12-08T10:12:40.760Z INFO request a99718903-x done
+2026-12-08T10:12:41.761Z INFO GET /api/v1/users/2688/orders 200 41ms
+2026-12-08T10:12:42.762Z INFO Fetching user 2408 from cache
+2026-12-08T10:12:43.763Z INFO Fetching user 8104 from cache
+2026-12-08T10:12:44.764Z DEBUG Exiting function getUser
+2026-12-08T10:12:45.765Z INFO cache miss for key user:4374
+2026-12-08T10:12:46.766Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:12:47.767Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:12:48.768Z INFO Fetching user 1950 from cache
+2026-12-08T10:12:49.769Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:12:50.770Z INFO cache miss for key user:7867
+2026-12-08T10:12:51.771Z INFO Fetching user 9711 from cache
+2026-12-08T10:12:52.772Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:12:53.773Z DEBUG Exiting function getUser
+2026-12-08T10:12:54.774Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:12:55.775Z INFO Fetching user 3028 from cache
+2026-12-08T10:12:56.776Z INFO Fetching user 4078 from cache
+2026-12-08T10:12:57.777Z DEBUG Exiting function getUser
+2026-12-08T10:12:58.778Z INFO Fetching user 7499 from cache
+2026-12-08T10:12:59.779Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:13:00.780Z INFO Fetching user 2028 from cache
+2026-12-08T10:13:01.781Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:13:02.782Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:13:03.783Z WARN slow query took 1176ms on table orders
+2026-12-08T10:13:04.784Z INFO Fetching user 2542 from cache
+2026-12-08T10:13:05.785Z INFO GET /api/v1/users/9858/orders 200 21ms
+2026-12-08T10:13:06.786Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:13:07.787Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 6}
+2026-12-08T10:13:08.788Z DEBUG Exiting function getUser
+2026-12-08T10:13:09.789Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:13:10.790Z INFO Fetching user 6924 from cache
+2026-12-08T10:13:11.791Z INFO cache miss for key user:6924
+2026-12-08T10:13:12.792Z INFO Fetching user 7955 from cache
+2026-12-08T10:13:13.793Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:13:14.794Z DEBUG Exiting function getUser
+2026-12-08T10:13:15.795Z INFO Fetching user 7955 from cache
+2026-12-08T10:13:16.796Z INFO Fetching user 9858 from cache
+2026-12-08T10:13:17.797Z INFO request e56279641-x done
+2026-12-08T10:13:18.798Z DEBUG Got response: {"id": 8104, "status": "ok", "items": 2}
+2026-12-08T10:13:19.799Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:13:20.800Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:13:21.801Z INFO request a15375567-x done
+2026-12-08T10:13:22.802Z INFO GET /api/v1/users/4622/orders 200 54ms
+2026-12-08T10:13:23.803Z DEBUG Got response: {"id": 3961, "status": "ok", "items": 7}
+2026-12-08T10:13:24.804Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:13:25.805Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:13:26.806Z DEBUG Got response: {"id": 3363, "status": "ok", "items": 1}
+2026-12-08T10:13:27.807Z INFO cache miss for key user:2929
+2026-12-08T10:13:28.808Z INFO Fetching user 9974 from cache
+2026-12-08T10:13:29.809Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 2}
+2026-12-08T10:13:30.810Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:13:31.811Z INFO Fetching user 2028 from cache
+2026-12-08T10:13:32.812Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:13:33.813Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:13:34.814Z INFO Fetching user 7468 from cache
+2026-12-08T10:13:35.815Z INFO cache miss for key user:2542
+2026-12-08T10:13:36.816Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:13:37.817Z INFO GET /api/v1/users/1950/orders 200 74ms
+2026-12-08T10:13:38.818Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:13:39.819Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:13:40.820Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:13:41.821Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 1}
+2026-12-08T10:13:42.822Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 1}
+2026-12-08T10:13:43.823Z INFO GET /api/v1/users/6991/orders 200 56ms
+2026-12-08T10:13:44.824Z DEBUG Got response: {"id": 4078, "status": "ok", "items": 7}
+2026-12-08T10:13:45.825Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:13:46.826Z INFO Fetching user 9133 from cache
+2026-12-08T10:13:47.827Z INFO request f30843473-x done
+2026-12-08T10:13:48.828Z INFO GET /api/v1/users/3363/orders 200 73ms
+2026-12-08T10:13:49.829Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:13:50.830Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:13:51.831Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 7}
+2026-12-08T10:13:52.832Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:13:53.833Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:13:54.834Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:13:55.835Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:13:56.836Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:13:57.837Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:13:58.838Z INFO GET /api/v1/users/6146/orders 200 9ms
+2026-12-08T10:13:59.839Z INFO GET /api/v1/users/7499/orders 200 21ms
+2026-12-08T10:14:00.840Z INFO GET /api/v1/users/6146/orders 200 40ms
+2026-12-08T10:14:01.841Z DEBUG Got response: {"id": 2028, "status": "ok", "items": 8}
+2026-12-08T10:14:02.842Z DEBUG Got response: {"id": 7867, "status": "ok", "items": 5}
+2026-12-08T10:14:03.843Z INFO GET /api/v1/users/1791/orders 200 4ms
+2026-12-08T10:14:04.844Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:14:05.845Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 2}
+2026-12-08T10:14:06.846Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:14:07.847Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 8}
+2026-12-08T10:14:08.848Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:14:09.849Z WARN slow query took 1990ms on table orders
+2026-12-08T10:14:10.850Z INFO Fetching user 5744 from cache
+2026-12-08T10:14:11.851Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:14:12.852Z INFO Fetching user 6991 from cache
+2026-12-08T10:14:13.853Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:14:14.854Z INFO Fetching user 1763 from cache
+2026-12-08T10:14:15.855Z INFO GET /api/v1/users/6924/orders 200 37ms
+2026-12-08T10:14:16.856Z DEBUG Got response: {"id": 8424, "status": "ok", "items": 5}
+2026-12-08T10:14:17.857Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:14:18.858Z INFO GET /api/v1/users/1976/orders 200 79ms
+2026-12-08T10:14:19.859Z DEBUG Exiting function getUser
+2026-12-08T10:14:20.860Z INFO request b90683283-x done
+2026-12-08T10:14:21.861Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 4}
+2026-12-08T10:14:22.862Z INFO Fetching user 1812 from cache
+2026-12-08T10:14:23.863Z DEBUG Got response: {"id": 1812, "status": "ok", "items": 4}
+2026-12-08T10:14:24.864Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:14:25.865Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:14:26.866Z INFO Fetching user 2486 from cache
+2026-12-08T10:14:27.867Z INFO cache miss for key user:7101
+2026-12-08T10:14:28.868Z INFO cache miss for key user:8424
+2026-12-08T10:14:29.869Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:14:30.870Z DEBUG Exiting function getUser
+2026-12-08T10:14:31.871Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:14:32.872Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 8}
+2026-12-08T10:14:33.873Z INFO Fetching user 2013 from cache
+2026-12-08T10:14:34.874Z DEBUG Got response: {"id": 3961, "status": "ok", "items": 7}
+2026-12-08T10:14:35.875Z INFO GET /api/v1/users/2408/orders 200 32ms
+2026-12-08T10:14:36.876Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 7}
+2026-12-08T10:14:37.877Z INFO GET /api/v1/users/7867/orders 200 35ms
+2026-12-08T10:14:38.878Z INFO GET /api/v1/users/7101/orders 200 52ms
+2026-12-08T10:14:39.879Z INFO Fetching user 7867 from cache
+2026-12-08T10:14:40.880Z DEBUG Exiting function getUser
+2026-12-08T10:14:41.881Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:14:42.882Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 5}
+2026-12-08T10:14:43.883Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:14:44.884Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 4}
+2026-12-08T10:14:45.885Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:14:46.886Z DEBUG Exiting function getUser
+2026-12-08T10:14:47.887Z INFO Fetching user 7955 from cache
+2026-12-08T10:14:48.888Z INFO Fetching user 4078 from cache
+2026-12-08T10:14:49.889Z INFO Fetching user 6924 from cache
+2026-12-08T10:14:50.890Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:14:51.891Z INFO Fetching user 9858 from cache
+2026-12-08T10:14:52.892Z INFO Fetching user 2542 from cache
+2026-12-08T10:14:53.893Z INFO GET /api/v1/users/7867/orders 200 22ms
+2026-12-08T10:14:54.894Z DEBUG Got response: {"id": 3028, "status": "ok", "items": 6}
+2026-12-08T10:14:55.895Z INFO Fetching user 2486 from cache
+2026-12-08T10:14:56.896Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:14:57.897Z INFO request e75272165-x done
+2026-12-08T10:14:58.898Z DEBUG Got response: {"id": 7101, "status": "ok", "items": 5}
+2026-12-08T10:14:59.899Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:15:00.900Z WARN slow query took 1714ms on table orders
+2026-12-08T10:15:01.901Z WARN slow query took 1020ms on table orders
+2026-12-08T10:15:02.902Z ERROR Payment timeout for order 14963 after 30000ms
+java.net.SocketTimeoutException: Read timed out
+	at com.shop.payments.Gateway.charge(Gateway.java:88)
+	at com.shop.checkout.Checkout.pay(Checkout.java:41)
+2026-12-08T10:15:03.903Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:15:04.904Z INFO Fetching user 1614 from cache
+2026-12-08T10:15:05.905Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:15:06.906Z INFO Fetching user 2688 from cache
+2026-12-08T10:15:07.907Z INFO Fetching user 8005 from cache
+2026-12-08T10:15:08.908Z DEBUG Exiting function getUser
+2026-12-08T10:15:09.909Z INFO Fetching user 2028 from cache
+2026-12-08T10:15:10.910Z INFO GET /api/v1/users/6991/orders 200 14ms
+2026-12-08T10:15:11.911Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:15:12.912Z DEBUG Got response: {"id": 7851, "status": "ok", "items": 9}
+2026-12-08T10:15:13.913Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:15:14.914Z INFO Fetching user 4517 from cache
+2026-12-08T10:15:15.915Z INFO request b33102090-x done
+2026-12-08T10:15:16.916Z WARN slow query took 1220ms on table orders
+2026-12-08T10:15:17.917Z INFO cache miss for key user:1791
+2026-12-08T10:15:18.918Z DEBUG Exiting function getUser
+2026-12-08T10:15:19.919Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:15:20.920Z INFO GET /api/v1/users/2929/orders 200 85ms
+2026-12-08T10:15:21.921Z INFO request a23563610-x done
+2026-12-08T10:15:22.922Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:15:23.923Z WARN slow query took 1886ms on table orders
+2026-12-08T10:15:24.924Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:15:25.925Z INFO Fetching user 7101 from cache
+2026-12-08T10:15:26.926Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:15:27.927Z INFO Fetching user 3028 from cache
+2026-12-08T10:15:28.928Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:15:29.929Z INFO Fetching user 3363 from cache
+2026-12-08T10:15:30.930Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:15:31.931Z INFO cache miss for key user:9313
+2026-12-08T10:15:32.932Z INFO Fetching user 6305 from cache
+2026-12-08T10:15:33.933Z INFO GET /api/v1/users/2408/orders 200 23ms
+2026-12-08T10:15:34.934Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:15:35.935Z DEBUG Exiting function getUser
+2026-12-08T10:15:36.936Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:15:37.937Z WARN slow query took 1288ms on table orders
+2026-12-08T10:15:38.938Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 8}
+2026-12-08T10:15:39.939Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:15:40.940Z INFO Fetching user 7851 from cache
+2026-12-08T10:15:41.941Z INFO Fetching user 2028 from cache
+2026-12-08T10:15:42.942Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:15:43.943Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:15:44.944Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 3}
+2026-12-08T10:15:45.945Z DEBUG Exiting function getUser
+2026-12-08T10:15:46.946Z INFO Fetching user 2486 from cache
+2026-12-08T10:15:47.947Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:15:48.948Z DEBUG Got response: {"id": 2486, "status": "ok", "items": 5}
+2026-12-08T10:15:49.949Z DEBUG Exiting function getUser
+2026-12-08T10:15:50.950Z INFO Fetching user 4943 from cache
+2026-12-08T10:15:51.951Z INFO Fetching user 3028 from cache
+2026-12-08T10:15:52.952Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:15:53.953Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:15:54.954Z INFO cache miss for key user:4374
+2026-12-08T10:15:55.955Z INFO Fetching user 2688 from cache
+2026-12-08T10:15:56.956Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:15:57.957Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:15:58.958Z INFO Fetching user 7499 from cache
+2026-12-08T10:15:59.959Z INFO request b23094932-x done
+2026-12-08T10:16:00.960Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:16:01.961Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:16:02.962Z INFO request b95873771-x done
+2026-12-08T10:16:03.963Z INFO Fetching user 3471 from cache
+2026-12-08T10:16:04.964Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:16:05.965Z INFO Fetching user 1950 from cache
+2026-12-08T10:16:06.966Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:16:07.967Z INFO Fetching user 7499 from cache
+2026-12-08T10:16:08.968Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:16:09.969Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:16:10.970Z INFO Fetching user 1614 from cache
+2026-12-08T10:16:11.971Z INFO GET /api/v1/users/7851/orders 200 28ms
+2026-12-08T10:16:12.972Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:16:13.973Z INFO cache miss for key user:9779
+2026-12-08T10:16:14.974Z INFO Fetching user 6146 from cache
+2026-12-08T10:16:15.975Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:16:16.976Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 4}
+2026-12-08T10:16:17.977Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:16:18.978Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:16:19.979Z INFO Fetching user 6146 from cache
+2026-12-08T10:16:20.980Z INFO cache miss for key user:6146
+2026-12-08T10:16:21.981Z DEBUG Exiting function getUser
+2026-12-08T10:16:22.982Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:16:23.983Z DEBUG Exiting function getUser
+2026-12-08T10:16:24.984Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:16:25.985Z INFO cache miss for key user:1763
+2026-12-08T10:16:26.986Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:16:27.987Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:16:28.988Z DEBUG Got response: {"id": 1614, "status": "ok", "items": 6}
+2026-12-08T10:16:29.989Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:16:30.990Z DEBUG Got response: {"id": 7499, "status": "ok", "items": 1}
+2026-12-08T10:16:31.991Z INFO Fetching user 2013 from cache
+2026-12-08T10:16:32.992Z WARN slow query took 646ms on table orders
+2026-12-08T10:16:33.993Z INFO Fetching user 6991 from cache
+2026-12-08T10:16:34.994Z DEBUG Exiting function getUser
+2026-12-08T10:16:35.995Z INFO GET /api/v1/users/3028/orders 200 51ms
+2026-12-08T10:16:36.996Z INFO GET /api/v1/users/4078/orders 200 10ms
+2026-12-08T10:16:37.997Z DEBUG Exiting function getUser
+2026-12-08T10:16:38.998Z INFO Fetching user 6146 from cache
+2026-12-08T10:16:39.999Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:16:40.000Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:16:41.001Z WARN slow query took 958ms on table orders
+2026-12-08T10:16:42.002Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:16:43.003Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:16:44.004Z DEBUG Exiting function getUser
+2026-12-08T10:16:45.005Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:16:46.006Z INFO GET /api/v1/users/9711/orders 200 36ms
+2026-12-08T10:16:47.007Z DEBUG Exiting function getUser
+2026-12-08T10:16:48.008Z DEBUG Got response: {"id": 2028, "status": "ok", "items": 9}
+2026-12-08T10:16:49.009Z INFO GET /api/v1/users/2144/orders 200 16ms
+2026-12-08T10:16:50.010Z DEBUG Exiting function getUser
+2026-12-08T10:16:51.011Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:16:52.012Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:16:53.013Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 5}
+2026-12-08T10:16:54.014Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:16:55.015Z INFO cache miss for key user:4622
+2026-12-08T10:16:56.016Z DEBUG Got response: {"id": 3961, "status": "ok", "items": 4}
+2026-12-08T10:16:57.017Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 8}
+2026-12-08T10:16:58.018Z INFO Fetching user 8628 from cache
+2026-12-08T10:16:59.019Z WARN slow query took 1296ms on table orders
+2026-12-08T10:17:00.020Z INFO Fetching user 9711 from cache
+2026-12-08T10:17:01.021Z INFO Fetching user 2596 from cache
+2026-12-08T10:17:02.022Z INFO request a58755221-x done
+2026-12-08T10:17:03.023Z INFO Fetching user 4657 from cache
+2026-12-08T10:17:04.024Z INFO GET /api/v1/users/4657/orders 200 75ms
+2026-12-08T10:17:05.025Z DEBUG Exiting function getUser
+2026-12-08T10:17:06.026Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:17:07.027Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:17:08.028Z WARN slow query took 1010ms on table orders
+2026-12-08T10:17:09.029Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 1}
+2026-12-08T10:17:10.030Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:17:11.031Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:17:12.032Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:17:13.033Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:17:14.034Z INFO Fetching user 1950 from cache
+2026-12-08T10:17:15.035Z INFO GET /api/v1/users/4622/orders 200 61ms
+2026-12-08T10:17:16.036Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:17:17.037Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:17:18.038Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 5}
+2026-12-08T10:17:19.039Z INFO Fetching user 2028 from cache
+2026-12-08T10:17:20.040Z DEBUG Got response: {"id": 7468, "status": "ok", "items": 5}
+2026-12-08T10:17:21.041Z INFO Fetching user 6991 from cache
+2026-12-08T10:17:22.042Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:17:23.043Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:17:24.044Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:17:25.045Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:17:26.046Z WARN slow query took 1552ms on table orders
+2026-12-08T10:17:27.047Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:17:28.048Z INFO Fetching user 7101 from cache
+2026-12-08T10:17:29.049Z INFO Fetching user 9313 from cache
+2026-12-08T10:17:30.050Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:17:31.051Z INFO cache miss for key user:7955
+2026-12-08T10:17:32.052Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:17:33.053Z INFO GET /api/v1/users/2144/orders 200 72ms
+2026-12-08T10:17:34.054Z DEBUG Exiting function getUser
+2026-12-08T10:17:35.055Z DEBUG Got response: {"id": 9974, "status": "ok", "items": 4}
+2026-12-08T10:17:36.056Z INFO Fetching user 1976 from cache
+2026-12-08T10:17:37.057Z INFO GET /api/v1/users/2688/orders 200 61ms
+2026-12-08T10:17:38.058Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:17:39.059Z INFO Fetching user 3363 from cache
+2026-12-08T10:17:40.060Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:17:41.061Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:17:42.062Z INFO Fetching user 2929 from cache
+2026-12-08T10:17:43.063Z INFO Fetching user 7101 from cache
+2026-12-08T10:17:44.064Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:17:45.065Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:17:46.066Z INFO Fetching user 3028 from cache
+2026-12-08T10:17:47.067Z DEBUG Exiting function getUser
+2026-12-08T10:17:48.068Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:17:49.069Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:17:50.070Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:17:51.071Z INFO Fetching user 2013 from cache
+2026-12-08T10:17:52.072Z INFO Fetching user 1791 from cache
+2026-12-08T10:17:53.073Z INFO Fetching user 5744 from cache
+2026-12-08T10:17:54.074Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:17:55.075Z INFO request f30739539-x done
+2026-12-08T10:17:56.076Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:17:57.077Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:17:58.078Z DEBUG Got response: {"id": 2408, "status": "ok", "items": 5}
+2026-12-08T10:17:59.079Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:18:00.080Z INFO cache miss for key user:8628
+2026-12-08T10:18:01.081Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:18:02.082Z INFO GET /api/v1/users/2028/orders 200 19ms
+2026-12-08T10:18:03.083Z DEBUG Exiting function getUser
+2026-12-08T10:18:04.084Z INFO Fetching user 6305 from cache
+2026-12-08T10:18:05.085Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 8}
+2026-12-08T10:18:06.086Z WARN slow query took 1671ms on table orders
+2026-12-08T10:18:07.087Z INFO Fetching user 9313 from cache
+2026-12-08T10:18:08.088Z DEBUG Exiting function getUser
+2026-12-08T10:18:09.089Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:18:10.090Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 5}
+2026-12-08T10:18:11.091Z INFO Fetching user 6146 from cache
+2026-12-08T10:18:12.092Z INFO Fetching user 2013 from cache
+2026-12-08T10:18:13.093Z DEBUG Got response: {"id": 2688, "status": "ok", "items": 6}
+2026-12-08T10:18:14.094Z INFO GET /api/v1/users/6305/orders 200 66ms
+2026-12-08T10:18:15.095Z INFO Fetching user 1812 from cache
+2026-12-08T10:18:16.096Z INFO Fetching user 1614 from cache
+2026-12-08T10:18:17.097Z INFO Fetching user 9313 from cache
+2026-12-08T10:18:18.098Z DEBUG Got response: {"id": 1812, "status": "ok", "items": 2}
+2026-12-08T10:18:19.099Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:18:20.100Z DEBUG Exiting function getUser
+2026-12-08T10:18:21.101Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:18:22.102Z INFO cache miss for key user:3181
+2026-12-08T10:18:23.103Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:18:24.104Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 8}
+2026-12-08T10:18:25.105Z INFO cache miss for key user:1968
+2026-12-08T10:18:26.106Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:18:27.107Z INFO request e79426217-x done
+2026-12-08T10:18:28.108Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 7}
+2026-12-08T10:18:29.109Z INFO Fetching user 7867 from cache
+2026-12-08T10:18:30.110Z DEBUG Got response: {"id": 2596, "status": "ok", "items": 8}
+2026-12-08T10:18:31.111Z DEBUG Got response: {"id": 6305, "status": "ok", "items": 9}
+2026-12-08T10:18:32.112Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:18:33.113Z INFO Fetching user 7499 from cache
+2026-12-08T10:18:34.114Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 3}
+2026-12-08T10:18:35.115Z WARN slow query took 1496ms on table orders
+2026-12-08T10:18:36.116Z INFO Fetching user 4622 from cache
+2026-12-08T10:18:37.117Z INFO cache miss for key user:9974
+2026-12-08T10:18:38.118Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:18:39.119Z INFO GET /api/v1/users/6054/orders 200 14ms
+2026-12-08T10:18:40.120Z INFO Fetching user 4517 from cache
+2026-12-08T10:18:41.121Z INFO request c78799149-x done
+2026-12-08T10:18:42.122Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:18:43.123Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 9}
+2026-12-08T10:18:44.124Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 9}
+2026-12-08T10:18:45.125Z DEBUG Exiting function getUser
+2026-12-08T10:18:46.126Z INFO Fetching user 8104 from cache
+2026-12-08T10:18:47.127Z INFO Fetching user 2408 from cache
+2026-12-08T10:18:48.128Z DEBUG Got response: {"id": 1791, "status": "ok", "items": 2}
+2026-12-08T10:18:49.129Z DEBUG Got response: {"id": 2013, "status": "ok", "items": 1}
+2026-12-08T10:18:50.130Z INFO Fetching user 9711 from cache
+2026-12-08T10:18:51.131Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:18:52.132Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 5}
+2026-12-08T10:18:53.133Z DEBUG Exiting function getUser
+2026-12-08T10:18:54.134Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:18:55.135Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:18:56.136Z INFO GET /api/v1/users/9858/orders 200 75ms
+2026-12-08T10:18:57.137Z DEBUG Exiting function getUser
+2026-12-08T10:18:58.138Z INFO Fetching user 3961 from cache
+2026-12-08T10:18:59.139Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 7}
+2026-12-08T10:19:00.140Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:19:01.141Z INFO Fetching user 4517 from cache
+2026-12-08T10:19:02.142Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:19:03.143Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:19:04.144Z INFO Fetching user 6054 from cache
+2026-12-08T10:19:05.145Z DEBUG Got response: {"id": 7867, "status": "ok", "items": 1}
+2026-12-08T10:19:06.146Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:19:07.147Z DEBUG Got response: {"id": 6924, "status": "ok", "items": 3}
+2026-12-08T10:19:08.148Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:19:09.149Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:19:10.150Z DEBUG Got response: {"id": 2486, "status": "ok", "items": 2}
+2026-12-08T10:19:11.151Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:19:12.152Z INFO Fetching user 9974 from cache
+2026-12-08T10:19:13.153Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:19:14.154Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 1}
+2026-12-08T10:19:15.155Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:19:16.156Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:19:17.157Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:19:18.158Z DEBUG Exiting function getUser
+2026-12-08T10:19:19.159Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:19:20.160Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:19:21.161Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:19:22.162Z INFO request a42605224-x done
+2026-12-08T10:19:23.163Z INFO Fetching user 9133 from cache
+2026-12-08T10:19:24.164Z DEBUG Got response: {"id": 8005, "status": "ok", "items": 7}
+2026-12-08T10:19:25.165Z INFO Fetching user 1968 from cache
+2026-12-08T10:19:26.166Z INFO Fetching user 8005 from cache
+2026-12-08T10:19:27.167Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:19:28.168Z INFO Fetching user 4517 from cache
+2026-12-08T10:19:29.169Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:19:30.170Z INFO Fetching user 7955 from cache
+2026-12-08T10:19:31.171Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:19:32.172Z DEBUG Exiting function getUser
+2026-12-08T10:19:33.173Z INFO Fetching user 4657 from cache
+2026-12-08T10:19:34.174Z WARN slow query took 1364ms on table orders
+2026-12-08T10:19:35.175Z DEBUG Got response: {"id": 2013, "status": "ok", "items": 7}
+2026-12-08T10:19:36.176Z INFO Fetching user 2408 from cache
+2026-12-08T10:19:37.177Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:19:38.178Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:19:39.179Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:19:40.180Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:19:41.181Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:19:42.182Z INFO Fetching user 2486 from cache
+2026-12-08T10:19:43.183Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 8}
+2026-12-08T10:19:44.184Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:19:45.185Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:19:46.186Z INFO Fetching user 4622 from cache
+2026-12-08T10:19:47.187Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:19:48.188Z INFO Fetching user 3363 from cache
+2026-12-08T10:19:49.189Z DEBUG Exiting function getUser
+2026-12-08T10:19:50.190Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:19:51.191Z INFO request e69102343-x done
+2026-12-08T10:19:52.192Z INFO request e43051201-x done
+2026-12-08T10:19:53.193Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 4}
+2026-12-08T10:19:54.194Z DEBUG Exiting function getUser
+2026-12-08T10:19:55.195Z DEBUG Got response: {"id": 6991, "status": "ok", "items": 2}
+2026-12-08T10:19:56.196Z DEBUG Exiting function getUser
+2026-12-08T10:19:57.197Z INFO GET /api/v1/users/8628/orders 200 52ms
+2026-12-08T10:19:58.198Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 3}
+2026-12-08T10:19:59.199Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:20:00.200Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:20:01.201Z INFO GET /api/v1/users/1614/orders 200 32ms
+2026-12-08T10:20:02.202Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:20:03.203Z ERROR Payment timeout for order 24281 after 30000ms
+java.net.SocketTimeoutException: Read timed out
+	at com.shop.payments.Gateway.charge(Gateway.java:88)
+	at com.shop.checkout.Checkout.pay(Checkout.java:41)
+2026-12-08T10:20:04.204Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 6}
+2026-12-08T10:20:05.205Z INFO GET /api/v1/users/2929/orders 200 27ms
+2026-12-08T10:20:06.206Z INFO GET /api/v1/users/2186/orders 200 14ms
+2026-12-08T10:20:07.207Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:20:08.208Z INFO Fetching user 8005 from cache
+2026-12-08T10:20:09.209Z INFO Fetching user 2013 from cache
+2026-12-08T10:20:10.210Z INFO GET /api/v1/users/7867/orders 200 83ms
+2026-12-08T10:20:11.211Z WARN slow query took 861ms on table orders
+2026-12-08T10:20:12.212Z INFO Fetching user 3471 from cache
+2026-12-08T10:20:13.213Z DEBUG Got response: {"id": 4374, "status": "ok", "items": 7}
+2026-12-08T10:20:14.214Z DEBUG Got response: {"id": 3471, "status": "ok", "items": 8}
+2026-12-08T10:20:15.215Z INFO request d57259876-x done
+2026-12-08T10:20:16.216Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:20:17.217Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:20:18.218Z INFO GET /api/v1/users/2596/orders 200 89ms
+2026-12-08T10:20:19.219Z INFO Fetching user 7468 from cache
+2026-12-08T10:20:20.220Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:20:21.221Z INFO GET /api/v1/users/2408/orders 200 22ms
+2026-12-08T10:20:22.222Z INFO GET /api/v1/users/1812/orders 200 73ms
+2026-12-08T10:20:23.223Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 3}
+2026-12-08T10:20:24.224Z DEBUG Exiting function getUser
+2026-12-08T10:20:25.225Z INFO Fetching user 4078 from cache
+2026-12-08T10:20:26.226Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:20:27.227Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 6}
+2026-12-08T10:20:28.228Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:20:29.229Z INFO GET /api/v1/users/8424/orders 200 39ms
+2026-12-08T10:20:30.230Z DEBUG Exiting function getUser
+2026-12-08T10:20:31.231Z DEBUG Got response: {"id": 7101, "status": "ok", "items": 1}
+2026-12-08T10:20:32.232Z DEBUG Got response: {"id": 2144, "status": "ok", "items": 1}
+2026-12-08T10:20:33.233Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:20:34.234Z INFO GET /api/v1/users/2013/orders 200 14ms
+2026-12-08T10:20:35.235Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 7}
+2026-12-08T10:20:36.236Z DEBUG Got response: {"id": 8628, "status": "ok", "items": 4}
+2026-12-08T10:20:37.237Z INFO Fetching user 2486 from cache
+2026-12-08T10:20:38.238Z WARN slow query took 1368ms on table orders
+2026-12-08T10:20:39.239Z WARN slow query took 1916ms on table orders
+2026-12-08T10:20:40.240Z INFO GET /api/v1/users/2929/orders 200 83ms
+2026-12-08T10:20:41.241Z INFO Fetching user 2028 from cache
+2026-12-08T10:20:42.242Z DEBUG Got response: {"id": 1791, "status": "ok", "items": 4}
+2026-12-08T10:20:43.243Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 3}
+2026-12-08T10:20:44.244Z INFO GET /api/v1/users/9858/orders 200 8ms
+2026-12-08T10:20:45.245Z DEBUG Exiting function getUser
+2026-12-08T10:20:46.246Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:20:47.247Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:20:48.248Z DEBUG Got response: {"id": 6924, "status": "ok", "items": 9}
+2026-12-08T10:20:49.249Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:20:50.250Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:20:51.251Z INFO Fetching user 2013 from cache
+2026-12-08T10:20:52.252Z DEBUG Got response: {"id": 2408, "status": "ok", "items": 3}
+2026-12-08T10:20:53.253Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 8}
+2026-12-08T10:20:54.254Z INFO Fetching user 4374 from cache
+2026-12-08T10:20:55.255Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:20:56.256Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 3}
+2026-12-08T10:20:57.257Z INFO Fetching user 1976 from cache
+2026-12-08T10:20:58.258Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:20:59.259Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:21:00.260Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:21:01.261Z DEBUG Exiting function getUser
+2026-12-08T10:21:02.262Z INFO Fetching user 2688 from cache
+2026-12-08T10:21:03.263Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 3}
+2026-12-08T10:21:04.264Z INFO request d37692524-x done
+2026-12-08T10:21:05.265Z DEBUG Got response: {"id": 6991, "status": "ok", "items": 1}
+2026-12-08T10:21:06.266Z INFO Fetching user 7499 from cache
+2026-12-08T10:21:07.267Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:21:08.268Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:21:09.269Z INFO GET /api/v1/users/6991/orders 200 60ms
+2026-12-08T10:21:10.270Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:21:11.271Z INFO Fetching user 5744 from cache
+2026-12-08T10:21:12.272Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:21:13.273Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:21:14.274Z INFO Fetching user 6305 from cache
+2026-12-08T10:21:15.275Z INFO Fetching user 8424 from cache
+2026-12-08T10:21:16.276Z INFO GET /api/v1/users/8628/orders 200 75ms
+2026-12-08T10:21:17.277Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:21:18.278Z WARN slow query took 1500ms on table orders
+2026-12-08T10:21:19.279Z INFO GET /api/v1/users/2408/orders 200 44ms
+2026-12-08T10:21:20.280Z INFO Fetching user 6305 from cache
+2026-12-08T10:21:21.281Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 5}
+2026-12-08T10:21:22.282Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:21:23.283Z INFO GET /api/v1/users/1950/orders 200 6ms
+2026-12-08T10:21:24.284Z INFO Fetching user 6924 from cache
+2026-12-08T10:21:25.285Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:21:26.286Z WARN slow query took 1576ms on table orders
+2026-12-08T10:21:27.287Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:21:28.288Z DEBUG Exiting function getUser
+2026-12-08T10:21:29.289Z DEBUG Got response: {"id": 8628, "status": "ok", "items": 7}
+2026-12-08T10:21:30.290Z DEBUG Got response: {"id": 1614, "status": "ok", "items": 6}
+2026-12-08T10:21:31.291Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:21:32.292Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 6}
+2026-12-08T10:21:33.293Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:21:34.294Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:21:35.295Z INFO cache miss for key user:2028
+2026-12-08T10:21:36.296Z INFO Fetching user 8005 from cache
+2026-12-08T10:21:37.297Z WARN slow query took 1512ms on table orders
+2026-12-08T10:21:38.298Z INFO Fetching user 3181 from cache
+2026-12-08T10:21:39.299Z INFO request e87996082-x done
+2026-12-08T10:21:40.300Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:21:41.301Z DEBUG Entering function getUser with id 9711
+2026-12-08T10:21:42.302Z INFO Fetching user 1950 from cache
+2026-12-08T10:21:43.303Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:21:44.304Z DEBUG Exiting function getUser
+2026-12-08T10:21:45.305Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:21:46.306Z INFO Fetching user 6146 from cache
+2026-12-08T10:21:47.307Z DEBUG Exiting function getUser
+2026-12-08T10:21:48.308Z INFO Fetching user 2929 from cache
+2026-12-08T10:21:49.309Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:21:50.310Z INFO Fetching user 1791 from cache
+2026-12-08T10:21:51.311Z INFO cache miss for key user:1763
+2026-12-08T10:21:52.312Z INFO Fetching user 2186 from cache
+2026-12-08T10:21:53.313Z WARN slow query took 861ms on table orders
+2026-12-08T10:21:54.314Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:21:55.315Z DEBUG Entering function getUser with id 7955
+2026-12-08T10:21:56.316Z DEBUG Got response: {"id": 4078, "status": "ok", "items": 4}
+2026-12-08T10:21:57.317Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:21:58.318Z INFO Fetching user 3028 from cache
+2026-12-08T10:21:59.319Z INFO request f30718471-x done
+2026-12-08T10:22:00.320Z WARN slow query took 1769ms on table orders
+2026-12-08T10:22:01.321Z DEBUG Exiting function getUser
+2026-12-08T10:22:02.322Z INFO GET /api/v1/users/1791/orders 200 45ms
+2026-12-08T10:22:03.323Z DEBUG Got response: {"id": 2596, "status": "ok", "items": 7}
+2026-12-08T10:22:04.324Z INFO Fetching user 7499 from cache
+2026-12-08T10:22:05.325Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:22:06.326Z INFO Fetching user 4657 from cache
+2026-12-08T10:22:07.327Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:22:08.328Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:22:09.329Z INFO Fetching user 8628 from cache
+2026-12-08T10:22:10.330Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:22:11.331Z INFO Fetching user 7101 from cache
+2026-12-08T10:22:12.332Z WARN slow query took 1237ms on table orders
+2026-12-08T10:22:13.333Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:22:14.334Z INFO Fetching user 5744 from cache
+2026-12-08T10:22:15.335Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:22:16.336Z INFO Fetching user 2408 from cache
+2026-12-08T10:22:17.337Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:22:18.338Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 4}
+2026-12-08T10:22:19.339Z DEBUG Got response: {"id": 6054, "status": "ok", "items": 8}
+2026-12-08T10:22:20.340Z DEBUG Got response: {"id": 7851, "status": "ok", "items": 4}
+2026-12-08T10:22:21.341Z DEBUG Got response: {"id": 3961, "status": "ok", "items": 2}
+2026-12-08T10:22:22.342Z INFO Fetching user 8628 from cache
+2026-12-08T10:22:23.343Z DEBUG Got response: {"id": 7101, "status": "ok", "items": 7}
+2026-12-08T10:22:24.344Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:22:25.345Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:22:26.346Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 2}
+2026-12-08T10:22:27.347Z INFO request f79143096-x done
+2026-12-08T10:22:28.348Z INFO Fetching user 2542 from cache
+2026-12-08T10:22:29.349Z INFO Fetching user 9133 from cache
+2026-12-08T10:22:30.350Z WARN slow query took 892ms on table orders
+2026-12-08T10:22:31.351Z INFO Fetching user 4078 from cache
+2026-12-08T10:22:32.352Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:22:33.353Z DEBUG Got response: {"id": 6924, "status": "ok", "items": 7}
+2026-12-08T10:22:34.354Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:22:35.355Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:22:36.356Z WARN slow query took 1441ms on table orders
+2026-12-08T10:22:37.357Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:22:38.358Z INFO Fetching user 1950 from cache
+2026-12-08T10:22:39.359Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 4}
+2026-12-08T10:22:40.360Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:22:41.361Z DEBUG Exiting function getUser
+2026-12-08T10:22:42.362Z INFO Fetching user 4517 from cache
+2026-12-08T10:22:43.363Z DEBUG Exiting function getUser
+2026-12-08T10:22:44.364Z DEBUG Got response: {"id": 8628, "status": "ok", "items": 5}
+2026-12-08T10:22:45.365Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:22:46.366Z INFO GET /api/v1/users/2929/orders 200 48ms
+2026-12-08T10:22:47.367Z INFO Fetching user 6146 from cache
+2026-12-08T10:22:48.368Z INFO Fetching user 2596 from cache
+2026-12-08T10:22:49.369Z INFO Fetching user 2013 from cache
+2026-12-08T10:22:50.370Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:22:51.371Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:22:52.372Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:22:53.373Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:22:54.374Z INFO Fetching user 7101 from cache
+2026-12-08T10:22:55.375Z INFO Fetching user 3471 from cache
+2026-12-08T10:22:56.376Z DEBUG Exiting function getUser
+2026-12-08T10:22:57.377Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:22:58.378Z DEBUG Exiting function getUser
+2026-12-08T10:22:59.379Z INFO Fetching user 4374 from cache
+2026-12-08T10:23:00.380Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 5}
+2026-12-08T10:23:01.381Z INFO request c69604622-x done
+2026-12-08T10:23:02.382Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:23:03.383Z INFO Fetching user 9313 from cache
+2026-12-08T10:23:04.384Z DEBUG Exiting function getUser
+2026-12-08T10:23:05.385Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:23:06.386Z DEBUG Exiting function getUser
+2026-12-08T10:23:07.387Z DEBUG Got response: {"id": 9133, "status": "ok", "items": 8}
+2026-12-08T10:23:08.388Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 8}
+2026-12-08T10:23:09.389Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:23:10.390Z INFO Fetching user 9974 from cache
+2026-12-08T10:23:11.391Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:23:12.392Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:23:13.393Z DEBUG Got response: {"id": 1950, "status": "ok", "items": 1}
+2026-12-08T10:23:14.394Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:23:15.395Z INFO GET /api/v1/users/7499/orders 200 45ms
+2026-12-08T10:23:16.396Z INFO Fetching user 4078 from cache
+2026-12-08T10:23:17.397Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:23:18.398Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 6}
+2026-12-08T10:23:19.399Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:23:20.400Z DEBUG Exiting function getUser
+2026-12-08T10:23:21.401Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:23:22.402Z INFO GET /api/v1/users/9313/orders 200 21ms
+2026-12-08T10:23:23.403Z INFO Fetching user 2486 from cache
+2026-12-08T10:23:24.404Z INFO Fetching user 2186 from cache
+2026-12-08T10:23:25.405Z INFO Fetching user 4943 from cache
+2026-12-08T10:23:26.406Z INFO Fetching user 4078 from cache
+2026-12-08T10:23:27.407Z INFO request a85246274-x done
+2026-12-08T10:23:28.408Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:23:29.409Z INFO GET /api/v1/users/2408/orders 200 84ms
+2026-12-08T10:23:30.410Z DEBUG Got response: {"id": 4078, "status": "ok", "items": 6}
+2026-12-08T10:23:31.411Z INFO GET /api/v1/users/7955/orders 200 33ms
+2026-12-08T10:23:32.412Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 5}
+2026-12-08T10:23:33.413Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:23:34.414Z INFO Fetching user 7499 from cache
+2026-12-08T10:23:35.415Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:23:36.416Z INFO GET /api/v1/users/2688/orders 200 45ms
+2026-12-08T10:23:37.417Z INFO GET /api/v1/users/1791/orders 200 88ms
+2026-12-08T10:23:38.418Z INFO cache miss for key user:3028
+2026-12-08T10:23:39.419Z INFO Fetching user 3363 from cache
+2026-12-08T10:23:40.420Z DEBUG Exiting function getUser
+2026-12-08T10:23:41.421Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:23:42.422Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:23:43.423Z INFO Fetching user 4374 from cache
+2026-12-08T10:23:44.424Z INFO Fetching user 5744 from cache
+2026-12-08T10:23:45.425Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:23:46.426Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 3}
+2026-12-08T10:23:47.427Z INFO GET /api/v1/users/1968/orders 200 35ms
+2026-12-08T10:23:48.428Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 6}
+2026-12-08T10:23:49.429Z INFO cache miss for key user:2186
+2026-12-08T10:23:50.430Z INFO cache miss for key user:7101
+2026-12-08T10:23:51.431Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:23:52.432Z INFO Fetching user 7101 from cache
+2026-12-08T10:23:53.433Z INFO Fetching user 7867 from cache
+2026-12-08T10:23:54.434Z DEBUG Got response: {"id": 6924, "status": "ok", "items": 2}
+2026-12-08T10:23:55.435Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:23:56.436Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:23:57.437Z INFO Fetching user 4943 from cache
+2026-12-08T10:23:58.438Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:23:59.439Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:24:00.440Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:24:01.441Z INFO Fetching user 4622 from cache
+2026-12-08T10:24:02.442Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:24:03.443Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 4}
+2026-12-08T10:24:04.444Z INFO GET /api/v1/users/2144/orders 200 19ms
+2026-12-08T10:24:05.445Z DEBUG Entering function getUser with id 2596
+2026-12-08T10:24:06.446Z DEBUG Exiting function getUser
+2026-12-08T10:24:07.447Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:24:08.448Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:24:09.449Z INFO Fetching user 2486 from cache
+2026-12-08T10:24:10.450Z DEBUG Got response: {"id": 6305, "status": "ok", "items": 1}
+2026-12-08T10:24:11.451Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:24:12.452Z DEBUG Entering function getUser with id 8628
+2026-12-08T10:24:13.453Z INFO Fetching user 9858 from cache
+2026-12-08T10:24:14.454Z DEBUG Exiting function getUser
+2026-12-08T10:24:15.455Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:24:16.456Z INFO GET /api/v1/users/1763/orders 200 14ms
+2026-12-08T10:24:17.457Z DEBUG Got response: {"id": 2028, "status": "ok", "items": 8}
+2026-12-08T10:24:18.458Z INFO Fetching user 2596 from cache
+2026-12-08T10:24:19.459Z DEBUG Exiting function getUser
+2026-12-08T10:24:20.460Z INFO cache miss for key user:3471
+2026-12-08T10:24:21.461Z DEBUG Got response: {"id": 4078, "status": "ok", "items": 6}
+2026-12-08T10:24:22.462Z INFO Fetching user 1791 from cache
+2026-12-08T10:24:23.463Z INFO GET /api/v1/users/8005/orders 200 45ms
+2026-12-08T10:24:24.464Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:24:25.465Z DEBUG Entering function getUser with id 9313
+2026-12-08T10:24:26.466Z INFO GET /api/v1/users/6054/orders 200 14ms
+2026-12-08T10:24:27.467Z DEBUG Exiting function getUser
+2026-12-08T10:24:28.468Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:24:29.469Z DEBUG Got response: {"id": 9133, "status": "ok", "items": 9}
+2026-12-08T10:24:30.470Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 6}
+2026-12-08T10:24:31.471Z INFO GET /api/v1/users/7851/orders 200 36ms
+2026-12-08T10:24:32.472Z INFO Fetching user 8005 from cache
+2026-12-08T10:24:33.473Z INFO GET /api/v1/users/7468/orders 200 42ms
+2026-12-08T10:24:34.474Z INFO GET /api/v1/users/1976/orders 200 61ms
+2026-12-08T10:24:35.475Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:24:36.476Z INFO Fetching user 6054 from cache
+2026-12-08T10:24:37.477Z DEBUG Entering function getUser with id 2486
+2026-12-08T10:24:38.478Z DEBUG Got response: {"id": 6305, "status": "ok", "items": 2}
+2026-12-08T10:24:39.479Z DEBUG Exiting function getUser
+2026-12-08T10:24:40.480Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:24:41.481Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:24:42.482Z INFO request a93836404-x done
+2026-12-08T10:24:43.483Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:24:44.484Z INFO Fetching user 3961 from cache
+2026-12-08T10:24:45.485Z INFO GET /api/v1/users/2688/orders 200 36ms
+2026-12-08T10:24:46.486Z INFO Fetching user 2596 from cache
+2026-12-08T10:24:47.487Z INFO cache miss for key user:9313
+2026-12-08T10:24:48.488Z DEBUG Exiting function getUser
+2026-12-08T10:24:49.489Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:24:50.490Z INFO Fetching user 3471 from cache
+2026-12-08T10:24:51.491Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:24:52.492Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:24:53.493Z INFO cache miss for key user:2013
+2026-12-08T10:24:54.494Z INFO Fetching user 1812 from cache
+2026-12-08T10:24:55.495Z INFO GET /api/v1/users/3028/orders 200 6ms
+2026-12-08T10:24:56.496Z DEBUG Got response: {"id": 2542, "status": "ok", "items": 1}
+2026-12-08T10:24:57.497Z DEBUG Exiting function getUser
+2026-12-08T10:24:58.498Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 6}
+2026-12-08T10:24:59.499Z DEBUG Entering function getUser with id 1791
+2026-12-08T10:25:00.500Z INFO Fetching user 1812 from cache
+2026-12-08T10:25:01.501Z WARN slow query took 1784ms on table orders
+2026-12-08T10:25:02.502Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:25:03.503Z DEBUG Entering function getUser with id 3471
+2026-12-08T10:25:04.504Z ERROR Payment timeout for order 66858 after 30000ms
+java.net.SocketTimeoutException: Read timed out
+	at com.shop.payments.Gateway.charge(Gateway.java:88)
+	at com.shop.checkout.Checkout.pay(Checkout.java:41)
+2026-12-08T10:25:05.505Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:25:06.506Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:25:07.507Z DEBUG Got response: {"id": 3181, "status": "ok", "items": 5}
+2026-12-08T10:25:08.508Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:25:09.509Z INFO GET /api/v1/users/4078/orders 200 64ms
+2026-12-08T10:25:10.510Z DEBUG Entering function getUser with id 6924
+2026-12-08T10:25:11.511Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:25:12.512Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:25:13.513Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:25:14.514Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:25:15.515Z DEBUG Got response: {"id": 9133, "status": "ok", "items": 8}
+2026-12-08T10:25:16.516Z DEBUG Got response: {"id": 8104, "status": "ok", "items": 4}
+2026-12-08T10:25:17.517Z INFO Fetching user 8628 from cache
+2026-12-08T10:25:18.518Z INFO GET /api/v1/users/6924/orders 200 59ms
+2026-12-08T10:25:19.519Z INFO Fetching user 1614 from cache
+2026-12-08T10:25:20.520Z INFO request c13278147-x done
+2026-12-08T10:25:21.521Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:25:22.522Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:25:23.523Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:25:24.524Z INFO Fetching user 8628 from cache
+2026-12-08T10:25:25.525Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:25:26.526Z INFO Fetching user 9133 from cache
+2026-12-08T10:25:27.527Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:25:28.528Z INFO GET /api/v1/users/4374/orders 200 45ms
+2026-12-08T10:25:29.529Z DEBUG Got response: {"id": 7468, "status": "ok", "items": 4}
+2026-12-08T10:25:30.530Z DEBUG Got response: {"id": 2028, "status": "ok", "items": 1}
+2026-12-08T10:25:31.531Z INFO Fetching user 1950 from cache
+2026-12-08T10:25:32.532Z DEBUG Got response: {"id": 7851, "status": "ok", "items": 2}
+2026-12-08T10:25:33.533Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:25:34.534Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:25:35.535Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:25:36.536Z INFO request e67508912-x done
+2026-12-08T10:25:37.537Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:25:38.538Z INFO Fetching user 9133 from cache
+2026-12-08T10:25:39.539Z INFO GET /api/v1/users/2028/orders 200 67ms
+2026-12-08T10:25:40.540Z INFO Fetching user 6991 from cache
+2026-12-08T10:25:41.541Z WARN slow query took 658ms on table orders
+2026-12-08T10:25:42.542Z INFO request b19715788-x done
+2026-12-08T10:25:43.543Z INFO GET /api/v1/users/2486/orders 200 4ms
+2026-12-08T10:25:44.544Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:25:45.545Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:25:46.546Z INFO Fetching user 1791 from cache
+2026-12-08T10:25:47.547Z WARN slow query took 1047ms on table orders
+2026-12-08T10:25:48.548Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:25:49.549Z DEBUG Got response: {"id": 7468, "status": "ok", "items": 9}
+2026-12-08T10:25:50.550Z INFO Fetching user 7955 from cache
+2026-12-08T10:25:51.551Z INFO Fetching user 9711 from cache
+2026-12-08T10:25:52.552Z INFO GET /api/v1/users/8628/orders 200 54ms
+2026-12-08T10:25:53.553Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:25:54.554Z INFO Fetching user 1763 from cache
+2026-12-08T10:25:55.555Z INFO Fetching user 9313 from cache
+2026-12-08T10:25:56.556Z INFO cache miss for key user:1812
+2026-12-08T10:25:57.557Z INFO cache miss for key user:9313
+2026-12-08T10:25:58.558Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:25:59.559Z INFO Fetching user 2596 from cache
+2026-12-08T10:26:00.560Z DEBUG Got response: {"id": 4943, "status": "ok", "items": 7}
+2026-12-08T10:26:01.561Z DEBUG Exiting function getUser
+2026-12-08T10:26:02.562Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:26:03.563Z INFO GET /api/v1/users/9974/orders 200 9ms
+2026-12-08T10:26:04.564Z DEBUG Got response: {"id": 4622, "status": "ok", "items": 6}
+2026-12-08T10:26:05.565Z DEBUG Got response: {"id": 9133, "status": "ok", "items": 9}
+2026-12-08T10:26:06.566Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:26:07.567Z DEBUG Entering function getUser with id 4078
+2026-12-08T10:26:08.568Z DEBUG Got response: {"id": 8628, "status": "ok", "items": 8}
+2026-12-08T10:26:09.569Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:26:10.570Z INFO request b94491877-x done
+2026-12-08T10:26:11.571Z DEBUG Exiting function getUser
+2026-12-08T10:26:12.572Z INFO GET /api/v1/users/2013/orders 200 53ms
+2026-12-08T10:26:13.573Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:26:14.574Z DEBUG Got response: {"id": 4374, "status": "ok", "items": 6}
+2026-12-08T10:26:15.575Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 9}
+2026-12-08T10:26:16.576Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:26:17.577Z INFO GET /api/v1/users/9974/orders 200 36ms
+2026-12-08T10:26:18.578Z DEBUG Exiting function getUser
+2026-12-08T10:26:19.579Z INFO Fetching user 2013 from cache
+2026-12-08T10:26:20.580Z DEBUG Got response: {"id": 3363, "status": "ok", "items": 3}
+2026-12-08T10:26:21.581Z INFO cache miss for key user:2186
+2026-12-08T10:26:22.582Z INFO Fetching user 6054 from cache
+2026-12-08T10:26:23.583Z INFO Fetching user 8104 from cache
+2026-12-08T10:26:24.584Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:26:25.585Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:26:26.586Z INFO Fetching user 4374 from cache
+2026-12-08T10:26:27.587Z WARN slow query took 1835ms on table orders
+2026-12-08T10:26:28.588Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:26:29.589Z DEBUG Exiting function getUser
+2026-12-08T10:26:30.590Z DEBUG Entering function getUser with id 3181
+2026-12-08T10:26:31.591Z INFO GET /api/v1/users/9313/orders 200 51ms
+2026-12-08T10:26:32.592Z INFO Fetching user 2542 from cache
+2026-12-08T10:26:33.593Z DEBUG Exiting function getUser
+2026-12-08T10:26:34.594Z DEBUG Entering function getUser with id 6054
+2026-12-08T10:26:35.595Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:26:36.596Z DEBUG Entering function getUser with id 4622
+2026-12-08T10:26:37.597Z DEBUG Got response: {"id": 5744, "status": "ok", "items": 8}
+2026-12-08T10:26:38.598Z INFO Fetching user 2028 from cache
+2026-12-08T10:26:39.599Z INFO GET /api/v1/users/1614/orders 200 22ms
+2026-12-08T10:26:40.600Z DEBUG Got response: {"id": 6305, "status": "ok", "items": 6}
+2026-12-08T10:26:41.601Z INFO Fetching user 9858 from cache
+2026-12-08T10:26:42.602Z DEBUG Got response: {"id": 2144, "status": "ok", "items": 9}
+2026-12-08T10:26:43.603Z DEBUG Exiting function getUser
+2026-12-08T10:26:44.604Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:26:45.605Z INFO calling stripe with token=sk_live_51HxYzabcdefghijklmnop
+2026-12-08T10:26:46.606Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:26:47.607Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:26:48.608Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:26:49.609Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:26:50.610Z DEBUG Entering function getUser with id 3028
+2026-12-08T10:26:51.611Z DEBUG Exiting function getUser
+2026-12-08T10:26:52.612Z INFO Fetching user 9779 from cache
+2026-12-08T10:26:53.613Z DEBUG Exiting function getUser
+2026-12-08T10:26:54.614Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:26:55.615Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 6}
+2026-12-08T10:26:56.616Z INFO GET /api/v1/users/7468/orders 200 51ms
+2026-12-08T10:26:57.617Z DEBUG Entering function getUser with id 7499
+2026-12-08T10:26:58.618Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:26:59.619Z INFO Fetching user 1763 from cache
+2026-12-08T10:27:00.620Z DEBUG Exiting function getUser
+2026-12-08T10:27:01.621Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:27:02.622Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:27:03.623Z DEBUG Entering function getUser with id 9974
+2026-12-08T10:27:04.624Z DEBUG Got response: {"id": 8005, "status": "ok", "items": 2}
+2026-12-08T10:27:05.625Z DEBUG Entering function getUser with id 4374
+2026-12-08T10:27:06.626Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:27:07.627Z INFO Fetching user 5744 from cache
+2026-12-08T10:27:08.628Z INFO Fetching user 6054 from cache
+2026-12-08T10:27:09.629Z INFO GET /api/v1/users/1976/orders 200 6ms
+2026-12-08T10:27:10.630Z DEBUG Got response: {"id": 2542, "status": "ok", "items": 8}
+2026-12-08T10:27:11.631Z INFO GET /api/v1/users/7867/orders 200 58ms
+2026-12-08T10:27:12.632Z INFO request b18736937-x done
+2026-12-08T10:27:13.633Z INFO Fetching user 5744 from cache
+2026-12-08T10:27:14.634Z INFO Fetching user 1950 from cache
+2026-12-08T10:27:15.635Z DEBUG Got response: {"id": 6305, "status": "ok", "items": 4}
+2026-12-08T10:27:16.636Z INFO Fetching user 4622 from cache
+2026-12-08T10:27:17.637Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:27:18.638Z INFO GET /api/v1/users/4657/orders 200 61ms
+2026-12-08T10:27:19.639Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:27:20.640Z DEBUG Got response: {"id": 2186, "status": "ok", "items": 1}
+2026-12-08T10:27:21.641Z INFO Fetching user 2542 from cache
+2026-12-08T10:27:22.642Z DEBUG Entering function getUser with id 8424
+2026-12-08T10:27:23.643Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:27:24.644Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:27:25.645Z INFO Fetching user 4657 from cache
+2026-12-08T10:27:26.646Z DEBUG Got response: {"id": 1791, "status": "ok", "items": 7}
+2026-12-08T10:27:27.647Z DEBUG Entering function getUser with id 7101
+2026-12-08T10:27:28.648Z DEBUG Exiting function getUser
+2026-12-08T10:27:29.649Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:27:30.650Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:27:31.651Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:27:32.652Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:27:33.653Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:27:34.654Z DEBUG Entering function getUser with id 1812
+2026-12-08T10:27:35.655Z DEBUG Got response: {"id": 1968, "status": "ok", "items": 9}
+2026-12-08T10:27:36.656Z DEBUG Got response: {"id": 1763, "status": "ok", "items": 5}
+2026-12-08T10:27:37.657Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:27:38.658Z DEBUG Exiting function getUser
+2026-12-08T10:27:39.659Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:27:40.660Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:27:41.661Z INFO Fetching user 8104 from cache
+2026-12-08T10:27:42.662Z WARN slow query took 1844ms on table orders
+2026-12-08T10:27:43.663Z INFO GET /api/v1/users/9858/orders 200 21ms
+2026-12-08T10:27:44.664Z WARN slow query took 1199ms on table orders
+2026-12-08T10:27:45.665Z INFO Fetching user 2408 from cache
+2026-12-08T10:27:46.666Z DEBUG Got response: {"id": 8005, "status": "ok", "items": 1}
+2026-12-08T10:27:47.667Z DEBUG Entering function getUser with id 6146
+2026-12-08T10:27:48.668Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:27:49.669Z DEBUG Exiting function getUser
+2026-12-08T10:27:50.670Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:27:51.671Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:27:52.672Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:27:53.673Z DEBUG Got response: {"id": 7101, "status": "ok", "items": 7}
+2026-12-08T10:27:54.674Z INFO Fetching user 6146 from cache
+2026-12-08T10:27:55.675Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:27:56.676Z DEBUG Exiting function getUser
+2026-12-08T10:27:57.677Z DEBUG Entering function getUser with id 6991
+2026-12-08T10:27:58.678Z DEBUG Exiting function getUser
+2026-12-08T10:27:59.679Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:28:00.680Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 3}
+2026-12-08T10:28:01.681Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:28:02.682Z DEBUG Got response: {"id": 6146, "status": "ok", "items": 5}
+2026-12-08T10:28:03.683Z INFO Fetching user 8104 from cache
+2026-12-08T10:28:04.684Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:28:05.685Z DEBUG Entering function getUser with id 8005
+2026-12-08T10:28:06.686Z INFO Fetching user 2542 from cache
+2026-12-08T10:28:07.687Z INFO GET /api/v1/users/2408/orders 200 9ms
+2026-12-08T10:28:08.688Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:28:09.689Z INFO GET /api/v1/users/4943/orders 200 59ms
+2026-12-08T10:28:10.690Z INFO Fetching user 9133 from cache
+2026-12-08T10:28:11.691Z INFO cache miss for key user:1791
+2026-12-08T10:28:12.692Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:28:13.693Z DEBUG Entering function getUser with id 5744
+2026-12-08T10:28:14.694Z DEBUG Exiting function getUser
+2026-12-08T10:28:15.695Z INFO GET /api/v1/users/3028/orders 200 22ms
+2026-12-08T10:28:16.696Z INFO cache miss for key user:1968
+2026-12-08T10:28:17.697Z INFO Fetching user 3028 from cache
+2026-12-08T10:28:18.698Z DEBUG Entering function getUser with id 8104
+2026-12-08T10:28:19.699Z INFO request d14421446-x done
+2026-12-08T10:28:20.700Z INFO Fetching user 3028 from cache
+2026-12-08T10:28:21.701Z DEBUG Entering function getUser with id 1976
+2026-12-08T10:28:22.702Z INFO Fetching user 1976 from cache
+2026-12-08T10:28:23.703Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:28:24.704Z INFO GET /api/v1/users/9313/orders 200 58ms
+2026-12-08T10:28:25.705Z DEBUG Got response: {"id": 4657, "status": "ok", "items": 2}
+2026-12-08T10:28:26.706Z DEBUG Exiting function getUser
+2026-12-08T10:28:27.707Z DEBUG Got response: {"id": 6991, "status": "ok", "items": 4}
+2026-12-08T10:28:28.708Z WARN slow query took 1577ms on table orders
+2026-12-08T10:28:29.709Z DEBUG Entering function getUser with id 2186
+2026-12-08T10:28:30.710Z DEBUG Entering function getUser with id 2013
+2026-12-08T10:28:31.711Z INFO cache miss for key user:9858
+2026-12-08T10:28:32.712Z DEBUG Entering function getUser with id 9779
+2026-12-08T10:28:33.713Z DEBUG Exiting function getUser
+2026-12-08T10:28:34.714Z DEBUG Got response: {"id": 2596, "status": "ok", "items": 2}
+2026-12-08T10:28:35.715Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:28:36.716Z INFO GET /api/v1/users/2486/orders 200 32ms
+2026-12-08T10:28:37.717Z INFO cache miss for key user:7101
+2026-12-08T10:28:38.718Z DEBUG Got response: {"id": 7468, "status": "ok", "items": 2}
+2026-12-08T10:28:39.719Z DEBUG Entering function getUser with id 6305
+2026-12-08T10:28:40.720Z DEBUG Got response: {"id": 9313, "status": "ok", "items": 1}
+2026-12-08T10:28:41.721Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:28:42.722Z INFO Fetching user 5744 from cache
+2026-12-08T10:28:43.723Z INFO GET /api/v1/users/4657/orders 200 25ms
+2026-12-08T10:28:44.724Z INFO GET /api/v1/users/6991/orders 200 41ms
+2026-12-08T10:28:45.725Z INFO GET /api/v1/users/2186/orders 200 61ms
+2026-12-08T10:28:46.726Z INFO GET /api/v1/users/2542/orders 200 17ms
+2026-12-08T10:28:47.727Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 8}
+2026-12-08T10:28:48.728Z DEBUG Entering function getUser with id 7468
+2026-12-08T10:28:49.729Z DEBUG Got response: {"id": 2929, "status": "ok", "items": 7}
+2026-12-08T10:28:50.730Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 7}
+2026-12-08T10:28:51.731Z DEBUG Exiting function getUser
+2026-12-08T10:28:52.732Z INFO Fetching user 2186 from cache
+2026-12-08T10:28:53.733Z INFO GET /api/v1/users/4374/orders 200 49ms
+2026-12-08T10:28:54.734Z DEBUG Got response: {"id": 4517, "status": "ok", "items": 2}
+2026-12-08T10:28:55.735Z DEBUG Entering function getUser with id 4657
+2026-12-08T10:28:56.736Z DEBUG Exiting function getUser
+2026-12-08T10:28:57.737Z DEBUG Entering function getUser with id 3363
+2026-12-08T10:28:58.738Z DEBUG Entering function getUser with id 4943
+2026-12-08T10:28:59.739Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:29:00.740Z DEBUG Entering function getUser with id 9858
+2026-12-08T10:29:01.741Z DEBUG Entering function getUser with id 3961
+2026-12-08T10:29:02.742Z DEBUG Entering function getUser with id 7867
+2026-12-08T10:29:03.743Z INFO Fetching user 4078 from cache
+2026-12-08T10:29:04.744Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:29:05.745Z DEBUG Entering function getUser with id 2408
+2026-12-08T10:29:06.746Z DEBUG Entering function getUser with id 2688
+2026-12-08T10:29:07.747Z INFO cache miss for key user:1950
+2026-12-08T10:29:08.748Z DEBUG Exiting function getUser
+2026-12-08T10:29:09.749Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:29:10.750Z DEBUG Entering function getUser with id 2542
+2026-12-08T10:29:11.751Z INFO Fetching user 1791 from cache
+2026-12-08T10:29:12.752Z DEBUG Got response: {"id": 9711, "status": "ok", "items": 4}
+2026-12-08T10:29:13.753Z INFO GET /api/v1/users/9779/orders 200 22ms
+2026-12-08T10:29:14.754Z INFO request d62783467-x done
+2026-12-08T10:29:15.755Z INFO Fetching user 9974 from cache
+2026-12-08T10:29:16.756Z DEBUG Got response: {"id": 7955, "status": "ok", "items": 2}
+2026-12-08T10:29:17.757Z DEBUG Got response: {"id": 9779, "status": "ok", "items": 4}
+2026-12-08T10:29:18.758Z DEBUG Entering function getUser with id 7851
+2026-12-08T10:29:19.759Z INFO GET /api/v1/users/6924/orders 200 10ms
+2026-12-08T10:29:20.760Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:29:21.761Z INFO request a38843361-x done
+2026-12-08T10:29:22.762Z INFO GET /api/v1/users/9974/orders 200 25ms
+2026-12-08T10:29:23.763Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:29:24.764Z INFO Fetching user 8424 from cache
+2026-12-08T10:29:25.765Z DEBUG Entering function getUser with id 1614
+2026-12-08T10:29:26.766Z INFO GET /api/v1/users/1763/orders 200 7ms
+2026-12-08T10:29:27.767Z INFO GET /api/v1/users/9779/orders 200 21ms
+2026-12-08T10:29:28.768Z INFO Fetching user 6146 from cache
+2026-12-08T10:29:29.769Z DEBUG Entering function getUser with id 4517
+2026-12-08T10:29:30.770Z INFO GET /api/v1/users/2013/orders 200 29ms
+2026-12-08T10:29:31.771Z INFO cache miss for key user:2408
+2026-12-08T10:29:32.772Z DEBUG Entering function getUser with id 9133
+2026-12-08T10:29:33.773Z INFO request d15063883-x done
+2026-12-08T10:29:34.774Z INFO Fetching user 9858 from cache
+2026-12-08T10:29:35.775Z INFO cache miss for key user:4657
+2026-12-08T10:29:36.776Z DEBUG Got response: {"id": 8424, "status": "ok", "items": 2}
+2026-12-08T10:29:37.777Z DEBUG Exiting function getUser
+2026-12-08T10:29:38.778Z DEBUG Exiting function getUser
+2026-12-08T10:29:39.779Z DEBUG Entering function getUser with id 1763
+2026-12-08T10:29:40.780Z INFO request e31773780-x done
+2026-12-08T10:29:41.781Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 8}
+2026-12-08T10:29:42.782Z DEBUG Entering function getUser with id 1950
+2026-12-08T10:29:43.783Z WARN slow query took 608ms on table orders
+2026-12-08T10:29:44.784Z INFO Fetching user 8628 from cache
+2026-12-08T10:29:45.785Z DEBUG Got response: {"id": 9133, "status": "ok", "items": 7}
+2026-12-08T10:29:46.786Z DEBUG Exiting function getUser
+2026-12-08T10:29:47.787Z DEBUG Entering function getUser with id 2929
+2026-12-08T10:29:48.788Z INFO Fetching user 7101 from cache
+2026-12-08T10:29:49.789Z DEBUG Entering function getUser with id 2028
+2026-12-08T10:29:50.790Z INFO GET /api/v1/users/4943/orders 200 32ms
+2026-12-08T10:29:51.791Z DEBUG Entering function getUser with id 2144
+2026-12-08T10:29:52.792Z DEBUG Got response: {"id": 7867, "status": "ok", "items": 8}
+2026-12-08T10:29:53.793Z INFO cache miss for key user:4078
+2026-12-08T10:29:54.794Z INFO cache miss for key user:9133
+2026-12-08T10:29:55.795Z INFO Fetching user 1791 from cache
+2026-12-08T10:29:56.796Z INFO GET /api/v1/users/4622/orders 200 90ms
+2026-12-08T10:29:57.797Z WARN slow query took 1276ms on table orders
+2026-12-08T10:29:58.798Z WARN slow query took 967ms on table orders
+2026-12-08T10:29:59.799Z DEBUG Got response: {"id": 1976, "status": "ok", "items": 6}
+2026-12-08T10:30:00.800Z DEBUG Got response: {"id": 4374, "status": "ok", "items": 7}
+2026-12-08T10:30:01.801Z DEBUG Entering function getUser with id 1968
+2026-12-08T10:30:02.802Z DEBUG Got response: {"id": 9858, "status": "ok", "items": 2}
+2026-12-08T10:30:03.803Z INFO Fetching user 3363 from cache
+2026-12-08T10:30:04.804Z DEBUG Entering function getUser with id 2596
