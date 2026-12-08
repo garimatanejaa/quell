@@ -317,6 +317,7 @@ func runMCP(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dbPath := fs.String("db-path", store.DefaultPath, "the database quell watch saves to")
+	repo := fs.String("repo", "", "source code folder to search for the code behind a pattern, when the agent has no code-search tool")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell mcp [flags]")
 		fmt.Fprintln(stderr, "Serves Quell's saved patterns to coding agents over MCP (stdio).")
@@ -334,7 +335,13 @@ func runMCP(ctx context.Context, args []string, stderr io.Writer) error {
 		return err
 	}
 	defer st.Close()
-	return mcpserver.Serve(ctx, query.New(st), version)
+	svc := query.New(st)
+	if *repo != "" {
+		if svc.Code, err = codemap.Build(*repo); err != nil {
+			return fmt.Errorf("reading %s: %w", *repo, err)
+		}
+	}
+	return mcpserver.Serve(ctx, svc, version)
 }
 
 func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) error {

@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -107,6 +108,11 @@ func (ix *Index) addFile(path, rel string) {
 	for sc.Scan() {
 		sf.lines = append(sf.lines, sc.Text())
 	}
+	ix.addLines(sf)
+}
+
+// addLines indexes a file's lines.
+func (ix *Index) addLines(sf srcFile) {
 	fi := int32(len(ix.files))
 	for li, text := range sf.lines {
 		if !strings.ContainsAny(text, `"'`+"`") {
@@ -122,6 +128,67 @@ func (ix *Index) addFile(path, rel string) {
 		}
 	}
 	ix.files = append(ix.files, sf)
+}
+
+// Snippet is a piece of code found elsewhere, such as a hit from a
+// code-search MCP server: where it is and its text.
+type Snippet struct {
+	Repo string `json:"repo,omitempty"`
+	File string `json:"file"`
+	// Line is the file line the text starts on; 0 or 1 means the top.
+	Line int    `json:"line,omitempty"`
+	Code string `json:"code"`
+}
+
+// Rank picks, from snippets found by some other code search, the log
+// statements most likely to write a pattern, best first, with their exact
+// file and line. It scores them the same way Find scores a repository.
+func Rank(template, logger string, snippets []Snippet, limit int) []Location {
+	ix := &Index{byWord: map[string][]ref{}}
+	type origin struct {
+		repo  string
+		start int
+	}
+	var origins []origin
+	for _, sn := range snippets {
+		if strings.TrimSpace(sn.Code) == "" {
+			continue
+		}
+		name := sn.File
+		if sn.Repo != "" {
+			name = sn.Repo + ":" + sn.File
+		}
+		start := sn.Line
+		if start < 1 {
+			start = 1
+		}
+		// Two snippets may come from one file; a numbered suffix keeps
+		// them apart until the results are mapped back.
+		ix.addLines(srcFile{rel: name + "\x00" + strconv.Itoa(len(origins)), lines: strings.Split(sn.Code, "\n")})
+		origins = append(origins, origin{sn.Repo, start})
+	}
+	locs := ix.Find(template, logger, limit)
+	for i := range locs {
+		name, n, _ := strings.Cut(locs[i].File, "\x00")
+		k, _ := strconv.Atoi(n)
+		locs[i].File = name
+		locs[i].Line += origins[k].start - 1
+	}
+	return locs
+}
+
+// Query is a search string for a code-search tool: the pattern's most
+// telling fixed words, and the logger's class name when known.
+func Query(template, logger string) string {
+	words := templateWords(template)
+	if logger != "" {
+		parts := strings.Split(strings.Trim(logger, "[]"), ".")
+		words = append([]string{parts[len(parts)-1]}, words...)
+	}
+	if len(words) > 6 {
+		words = words[:6]
+	}
+	return strings.Join(words, " ")
 }
 
 // Lines is how many source lines with string literals were indexed.

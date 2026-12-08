@@ -69,7 +69,7 @@ func TestListsTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{"quell_overview": false, "quell_errors": false, "quell_new_patterns": false,
-		"quell_pattern_lines": false, "quell_search": false}
+		"quell_pattern_lines": false, "quell_search": false, "quell_noise": false, "quell_match_code": false}
 	for _, tool := range res.Tools {
 		if _, ok := want[tool.Name]; ok {
 			want[tool.Name] = true
@@ -91,6 +91,11 @@ func TestToolCalls(t *testing.T) {
 	got, isErr = call(t, cs, "quell_pattern_lines", map[string]any{"pattern_id": 2})
 	if isErr || !strings.Contains(got, "app.log:3") {
 		t.Errorf("quell_pattern_lines = %q (error %v)", got, isErr)
+	}
+	got, isErr = call(t, cs, "quell_match_code", map[string]any{"pattern_id": 2, "hits": []map[string]any{
+		{"file": "Pay.java", "line": 40, "code": "log.error(\"payment failed for order {}\", id);"}}})
+	if isErr || !strings.Contains(got, "Pay.java:40") {
+		t.Errorf("quell_match_code = %q (error %v)", got, isErr)
 	}
 	// A bad argument comes back as a tool error the agent can read.
 	got, isErr = call(t, cs, "quell_new_patterns", map[string]any{"since": "not a time"})

@@ -41,7 +41,7 @@ Next, in order:
    - Noise per service, and the same event logged by both caller and callee.
    - Reading S3 and CloudWatch exports directly: `.gz` files and folders of them.
    - Grouping on all CPU cores, and caps on raw lines kept per service.
-3. **Code from an indexed code MCP server.** `--repo` searches a local checkout, which can drift from what's deployed. First, agents combine Quell's MCP tools with a code-index MCP server (plus a new `quell_noise` tool). Then Quell queries the code index itself, so `quell noise` points at production code without a checkout. Fix PRs still edit a local checkout.
+3. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
 4. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), a run on an hour of logs from several services, and releases with prebuilt binaries and Homebrew.
 
 Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
@@ -126,8 +126,12 @@ Keep `quell watch` running on your logs. Claude Code then gets these read-only t
 | `quell_new_patterns` | Patterns that first appeared since a time, such as a deploy |
 | `quell_pattern_lines` | The latest raw lines behind one pattern |
 | `quell_search` | Raw lines containing some text, such as a request ID |
+| `quell_noise` | Log lines worth removing, biggest savings first, each with its code location or a code query |
+| `quell_match_code` | Given hits from any code-search tool, the exact file and line that writes a pattern |
 
 Answers are short plain text, so the agent spends tokens on the problem, not on log noise.
+
+**Finding the code behind a pattern.** If the agent also has a code-search MCP server (any code index), Quell needs no setup: `quell_noise` gives each finding a code query, the agent runs it there, and `quell_match_code` turns the hits into an exact file and line. Without one, start Quell with a local checkout, `quell mcp --repo <folder>`, and it searches the code itself (no extra model tokens, though a checkout can differ from what's deployed). With neither, the agent has to search repos by hand, which is slower and costs many more tokens; Quell says so in its answer.
 
 ## Your secrets stay out
 
