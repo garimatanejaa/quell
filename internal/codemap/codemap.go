@@ -197,7 +197,7 @@ func (ix *Index) Lines() int { return ix.nLines }
 var placeholderRe = regexp.MustCompile(`<[a-z*]+>`)
 
 // logCallRe spots the start of a logging call in common languages.
-var logCallRe = regexp.MustCompile(`(?i)\b(log|logger|logging|slog|zap|zerolog|console|tracing|sugar|klog|glog|LOG|LOGGER)\b[\w.]*\.\s*(trace|debug|info|warn|warning|error|fatal|critical|log|print|printf|println|infof|debugf|warnf|errorf|infow|debugw|warnw|errorw)\s*\(|\b(log|warn|info|debug|error|trace)!\s*\(|\bfmt\.(Print|Fprint)|\bprint\s*\(`)
+var logCallRe = regexp.MustCompile(`(?i)\b(log|logger|logging|slog|zap|zerolog|console|tracing|sugar|klog|glog|LOG|LOGGER)\b[\w.]*\.\s*(trace|debug|info|warn|warning|error|fatal|critical|log|print|printf|println|infof|debugf|warnf|errorf|infow|debugw|warnw|errorw|atinfo|atdebug|atwarn|aterror|attrace)(context)?\s*\(|\b(log|warn|info|debug|error|trace)!\s*\(|\bfmt\.(Print|Fprint)|\bprint\s*\(`)
 
 // literalRe pulls out string literals, so the words a statement actually
 // prints can be compared with the pattern.
@@ -369,13 +369,18 @@ func stripComment(l string) string {
 // the line that closes it.
 func (ix *Index) statement(r ref) string {
 	lines := ix.files[r.file].lines
-	var b strings.Builder
+	end := StatementEnd(lines, int(r.line))
+	return strings.Join(lines[r.line:end+1], " ") + " "
+}
+
+// StatementEnd returns the 0-based index of the line that closes the
+// logging call starting on lines[start]: where its parentheses close or a
+// line ends with ";", at most maxStmtLines lines down.
+func StatementEnd(lines []string, start int) int {
 	depth, opened := 0, false
-	for i := int(r.line); i < len(lines) && i < int(r.line)+maxStmtLines; i++ {
+	for i := start; i < len(lines) && i < start+maxStmtLines; i++ {
 		l := lines[i]
-		b.WriteString(l)
-		b.WriteByte(' ')
-		for _, c := range l {
+		for _, c := range stripStrings(l) {
 			switch c {
 			case '(':
 				depth++
@@ -385,11 +390,31 @@ func (ix *Index) statement(r ref) string {
 			}
 		}
 		if (opened && depth <= 0) || strings.HasSuffix(strings.TrimSpace(stripComment(l)), ";") {
-			break
+			return i
 		}
 	}
-	return b.String()
+	if e := start + maxStmtLines - 1; e < len(lines) {
+		return e
+	}
+	return len(lines) - 1
 }
+
+// stripStrings blanks out string literals, so parentheses inside a
+// message don't count.
+func stripStrings(l string) string {
+	return literalRe.ReplaceAllStringFunc(l, func(s string) string { return strings.Repeat(" ", len(s)) })
+}
+
+// CallIndex returns where a logging call starts in a line, or -1.
+func CallIndex(line string) int {
+	if m := logCallRe.FindStringIndex(line); m != nil {
+		return m[0]
+	}
+	return -1
+}
+
+// Root is the folder the index was built from.
+func (ix *Index) Root() string { return ix.root }
 
 // weight makes rare words count more than common ones.
 func (ix *Index) weight(w string) float64 {
