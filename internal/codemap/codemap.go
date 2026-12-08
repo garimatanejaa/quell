@@ -5,11 +5,18 @@
 // "[CacheService] Evicted cache for partnerId: <num>" is found in
 // `log.info("[CacheService] Evicted cache for partnerId: {}", id);`
 // because the words match and the line is a logging call.
+//
+// Matching works on whole log statements: from the line where a logging
+// call starts, through the lines it continues on (string concatenation,
+// arguments). A statement scores well when it holds the pattern's words
+// and its own string literals hold few words the pattern lacks, so two
+// similar messages ("Evicting cache…", "Evicted cache…") stay apart.
 package codemap
 
 import (
 	"bufio"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,23 +27,28 @@ import (
 // Location is one place in the code that may write a pattern.
 type Location struct {
 	File  string  `json:"file"` // relative to the repository root
-	Line  int     `json:"line"` // 1-based
-	Text  string  `json:"text"` // the source line, trimmed
+	Line  int     `json:"line"` // 1-based; where the logging call starts
+	Text  string  `json:"text"` // the statement's first line, trimmed
 	Score float64 `json:"score"`
 }
 
-// Index holds a repository's source lines, ready to search.
+// Index holds a repository's source, ready to search.
 type Index struct {
 	root  string
-	lines []srcLine
+	files []srcFile
 	// byWord maps a word to the lines that contain it.
-	byWord map[string][]int32
+	byWord map[string][]ref
+	// nLines is how many lines with string literals were indexed.
+	nLines int
 }
 
-type srcLine struct {
-	file string
-	n    int
-	text string
+type srcFile struct {
+	rel   string
+	lines []string
+}
+
+type ref struct {
+	file, line int32 // line is 0-based
 }
 
 // Source file extensions Quell searches.
@@ -59,7 +71,7 @@ var wordRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]{2,}`)
 
 // Build reads every source file under root.
 func Build(root string) (*Index, error) {
-	ix := &Index{root: root, byWord: map[string][]int32{}}
+	ix := &Index{root: root, byWord: map[string][]ref{}}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable entries are skipped, not fatal
@@ -77,103 +89,244 @@ func Build(root string) (*Index, error) {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		return ix.addFile(path, rel)
+		ix.addFile(path, rel)
+		return nil
 	})
 	return ix, err
 }
 
-func (ix *Index) addFile(path, rel string) error {
+func (ix *Index) addFile(path, rel string) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return
 	}
 	defer f.Close()
+	sf := srcFile{rel: rel}
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
-	n := 0
 	for sc.Scan() {
-		n++
-		text := sc.Text()
+		sf.lines = append(sf.lines, sc.Text())
+	}
+	fi := int32(len(ix.files))
+	for li, text := range sf.lines {
 		if !strings.ContainsAny(text, `"'`+"`") {
 			continue // log messages live in string literals
 		}
-		id := int32(len(ix.lines))
-		ix.lines = append(ix.lines, srcLine{file: rel, n: n, text: text})
+		ix.nLines++
 		seen := map[string]bool{}
 		for _, w := range wordRe.FindAllString(text, -1) {
 			if !seen[w] {
 				seen[w] = true
-				ix.byWord[w] = append(ix.byWord[w], id)
+				ix.byWord[w] = append(ix.byWord[w], ref{fi, int32(li)})
 			}
 		}
 	}
-	return nil
+	ix.files = append(ix.files, sf)
 }
 
 // Lines is how many source lines with string literals were indexed.
-func (ix *Index) Lines() int { return len(ix.lines) }
+func (ix *Index) Lines() int { return ix.nLines }
 
 var placeholderRe = regexp.MustCompile(`<[a-z*]+>`)
 
-// logCallRe spots logging calls in common languages.
-var logCallRe = regexp.MustCompile(`(?i)\b(log|logger|logging|slog|zap|zerolog|console|tracing|sugar|klog|glog)\b[\w.]*\.?\s*(trace|debug|info|warn|warning|error|fatal|critical|log|print|printf|println|infof|debugf|warnf|errorf|with)\b|\b(log|warn|info|debug|error)!\(|\bfmt\.Print|\bprint\(`)
+// logCallRe spots the start of a logging call in common languages.
+var logCallRe = regexp.MustCompile(`(?i)\b(log|logger|logging|slog|zap|zerolog|console|tracing|sugar|klog|glog|LOG|LOGGER)\b[\w.]*\.\s*(trace|debug|info|warn|warning|error|fatal|critical|log|print|printf|println|infof|debugf|warnf|errorf|infow|debugw|warnw|errorw)\s*\(|\b(log|warn|info|debug|error|trace)!\s*\(|\bfmt\.(Print|Fprint)|\bprint\s*\(`)
+
+// literalRe pulls out string literals, so the words a statement actually
+// prints can be compared with the pattern.
+var literalRe = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|` + "`[^`]*`")
+
+// maxStmtLines is how many lines one logging statement may span.
+const maxStmtLines = 6
 
 // Find returns the most likely places that write a pattern, best first.
 // logger is the pattern's logger name, if known; a file named after it
-// scores higher.
+// scores higher. Candidates scoring well below the best are left out.
 func (ix *Index) Find(template, logger string, limit int) []Location {
 	words := templateWords(template)
 	if len(words) == 0 {
 		return nil
 	}
-	// Start from the rarest word, so the candidate list is short.
+	tmplSet := map[string]bool{}
+	for _, w := range wordRe.FindAllString(placeholderRe.ReplaceAllString(template, " "), -1) {
+		tmplSet[strings.ToLower(w)] = true
+	}
+	// Start from the two rarest words found in the code, so the
+	// candidate list is short but one odd word can't hide the answer.
 	sort.SliceStable(words, func(i, j int) bool { return len(ix.byWord[words[i]]) < len(ix.byWord[words[j]]) })
-	var cand []int32
+	var cand []ref
+	used := 0
 	for _, w := range words {
 		if c := ix.byWord[w]; len(c) > 0 {
-			cand = c
-			break
+			cand = append(cand, c...)
+			if used++; used == 2 {
+				break
+			}
 		}
 	}
+
 	loggerFile := ""
 	if logger != "" {
 		parts := strings.Split(strings.Trim(logger, "[]"), ".")
 		loggerFile = parts[len(parts)-1]
 	}
 
-	var out []Location
-	for _, id := range cand {
-		l := ix.lines[id]
-		// A log call may spread over a few lines; look at the next two.
-		text := l.text
-		for k := int32(1); k <= 2 && int(id+k) < len(ix.lines); k++ {
-			if nl := ix.lines[id+k]; nl.file == l.file && nl.n == l.n+int(k) {
-				text += " " + nl.text
-			}
+	best := map[ref]Location{}
+	for _, c := range cand {
+		start, ok := ix.statementStart(c)
+		if !ok {
+			continue // not part of a logging call
 		}
-		hit := 0
+		f := ix.files[start.file]
+		stmt := ix.statement(start)
+
+		// Recall: how many of the pattern's key words the statement has,
+		// weighted so rare words count more.
+		var got, all float64
 		for _, w := range words {
-			if strings.Contains(text, w) {
-				hit++
+			wt := ix.weight(w)
+			all += wt
+			if strings.Contains(stmt, w) {
+				got += wt
 			}
 		}
-		score := float64(hit) / float64(len(words))
-		if logCallRe.MatchString(text) {
-			score += 0.3
+		recall := got / all
+
+		// Precision: how many of the words the statement prints are in
+		// the pattern. A different message has words the pattern lacks.
+		var litWords, inTmpl int
+		for _, lit := range literalRe.FindAllString(stmt, -1) {
+			for _, w := range wordRe.FindAllString(lit, -1) {
+				if common[strings.ToLower(w)] {
+					continue
+				}
+				litWords++
+				if tmplSet[strings.ToLower(w)] {
+					inTmpl++
+				}
+			}
 		}
-		if loggerFile != "" && strings.TrimSuffix(filepath.Base(l.file), filepath.Ext(l.file)) == loggerFile {
-			score += 0.3
+		precision := 1.0
+		if litWords > 0 {
+			precision = float64(inTmpl) / float64(litWords)
 		}
-		if score < 0.6 {
+
+		score := 0.6*recall + 0.4*precision
+		if loggerFile != "" && strings.TrimSuffix(filepath.Base(f.rel), filepath.Ext(f.rel)) == loggerFile {
+			score += 0.1
+		}
+		if score < minScore {
 			continue
 		}
-		out = append(out, Location{File: l.file, Line: l.n, Text: strings.TrimSpace(l.text), Score: score})
+		if prev, ok := best[start]; !ok || score > prev.Score {
+			best[start] = Location{File: f.rel, Line: int(start.line) + 1, Text: strings.TrimSpace(f.lines[start.line]), Score: score}
+		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+
+	out := make([]Location, 0, len(best))
+	for _, l := range best {
+		out = append(out, l)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		if out[i].File != out[j].File {
+			return out[i].File < out[j].File
+		}
+		return out[i].Line < out[j].Line
+	})
+	// Keep only candidates nearly as good as the best one.
+	keep := 0
+	for keep < len(out) && out[keep].Score >= out[0].Score-closeScore {
+		keep++
+	}
+	out = out[:keep]
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
 	return out
+}
+
+const (
+	// minScore is the lowest score worth reporting.
+	minScore = 0.6
+	// closeScore is how far below the best a second candidate may score
+	// and still be listed.
+	closeScore = 0.05
+)
+
+// statementStart finds the logging call that line r belongs to: r itself,
+// or a line up to maxStmtLines-1 above whose call continues down to r.
+func (ix *Index) statementStart(r ref) (ref, bool) {
+	lines := ix.files[r.file].lines
+	if t := strings.TrimSpace(stripComment(lines[r.line])); !logCallRe.MatchString(lines[r.line]) &&
+		(strings.HasSuffix(t, "{") || strings.HasSuffix(t, "}")) {
+		return ref{}, false // a declaration or block, such as a method signature
+	}
+	for back := 0; back < maxStmtLines && int(r.line)-back >= 0; back++ {
+		i := int(r.line) - back
+		if logCallRe.MatchString(lines[i]) {
+			if back == 0 || !endsStatement(lines[i:r.line]) {
+				return ref{r.file, int32(i)}, true
+			}
+			return ref{}, false
+		}
+		if back > 0 && endsStatement(lines[i:i+1]) {
+			return ref{}, false // a previous statement ended; r isn't inside a log call
+		}
+	}
+	return ref{}, false
+}
+
+// endsStatement reports whether any of the lines finishes a statement
+// before the next one, so a log call above can't continue past it.
+func endsStatement(lines []string) bool {
+	for _, l := range lines {
+		t := strings.TrimSpace(stripComment(l))
+		if strings.HasSuffix(t, ";") || strings.HasSuffix(t, "{") || strings.HasSuffix(t, "}") {
+			return true
+		}
+	}
+	return false
+}
+
+func stripComment(l string) string {
+	if i := strings.Index(l, "//"); i >= 0 && !strings.Contains(l[:i], `"`) {
+		return l[:i]
+	}
+	return l
+}
+
+// statement joins the lines of the logging call starting at r, through
+// the line that closes it.
+func (ix *Index) statement(r ref) string {
+	lines := ix.files[r.file].lines
+	var b strings.Builder
+	depth, opened := 0, false
+	for i := int(r.line); i < len(lines) && i < int(r.line)+maxStmtLines; i++ {
+		l := lines[i]
+		b.WriteString(l)
+		b.WriteByte(' ')
+		for _, c := range l {
+			switch c {
+			case '(':
+				depth++
+				opened = true
+			case ')':
+				depth--
+			}
+		}
+		if (opened && depth <= 0) || strings.HasSuffix(strings.TrimSpace(stripComment(l)), ";") {
+			break
+		}
+	}
+	return b.String()
+}
+
+// weight makes rare words count more than common ones.
+func (ix *Index) weight(w string) float64 {
+	return 1 / math.Log(2+float64(len(ix.byWord[w])))
 }
 
 // templateWords returns the fixed words of a pattern, longest first, so
