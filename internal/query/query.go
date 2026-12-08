@@ -77,6 +77,7 @@ func (s *Service) Overview(ctx context.Context, top int) (string, error) {
 		fmt.Fprintf(&b, "\nError patterns (%d), most recent first:\n", len(errs))
 		for _, p := range errs {
 			s.writePattern(&b, p, total)
+			writeBreakdown(&b, p)
 		}
 	}
 	fmt.Fprintf(&b, "\nTop patterns by volume:\n")
@@ -118,6 +119,7 @@ func (s *Service) Errors(ctx context.Context, since string) (string, error) {
 	fmt.Fprintf(&b, "%d error pattern(s)%s, most recent first:\n", len(errs), sinceText(from))
 	for _, p := range errs {
 		s.writePattern(&b, p, total)
+		writeBreakdown(&b, p)
 		if p.Sample != "" {
 			fmt.Fprintf(&b, "      example: %s\n", indent(clip(p.Sample), "      "))
 		}
@@ -161,6 +163,7 @@ func (s *Service) NewPatterns(ctx context.Context, since string) (string, error)
 	fmt.Fprintf(&b, "%d new pattern(s)%s, errors first:\n", len(fresh), sinceText(from))
 	for _, p := range fresh {
 		s.writePattern(&b, p, total)
+		writeBreakdown(&b, p)
 	}
 	return b.String(), nil
 }
@@ -189,6 +192,7 @@ func (s *Service) PatternLines(ctx context.Context, id, limit int) (string, erro
 	}
 	var b strings.Builder
 	s.writePattern(&b, *p, 0)
+	writeBreakdown(&b, *p)
 	if len(lines) == 0 {
 		fmt.Fprintf(&b, "\nNo raw lines kept (they are kept for 7 days). First example:\n  %s\n", indent(clip(p.Sample), "  "))
 		return b.String(), nil
@@ -252,6 +256,13 @@ func (s *Service) writePattern(b *strings.Builder, p patterns.Pattern, total int
 	now := s.Now()
 	fmt.Fprintf(b, "  #%d %s×%s %s  %s  (last %s%s)\n", p.ID, commas(p.Count), share, level, p.Template,
 		when(p.LastSeen, now), where)
+}
+
+// writeBreakdown adds the pattern's top values, one slot per line.
+func writeBreakdown(b *strings.Builder, p patterns.Pattern) {
+	for _, line := range p.Breakdown() {
+		fmt.Fprintf(b, "      %s\n", line)
+	}
 }
 
 func writeLines(b *strings.Builder, lines []store.Line, now time.Time) {

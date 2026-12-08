@@ -22,6 +22,9 @@ type rule struct {
 	// pre is a cheap test; when it returns false the regex is skipped.
 	// It gets the line and its lowercase form.
 	pre func(s, lower string) bool
+	// valid, when set, is checked on each match; matches it rejects are
+	// left as they are.
+	valid func(match string) bool
 }
 
 func has(sub string) func(s, lower string) bool {
@@ -65,23 +68,25 @@ func digitRun(n int) func(s, lower string) bool {
 
 // Secret rules. These run on everything Quell stores or shows.
 var secretRules = []rule{
-	{regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9\-._~+/]+=*`), "$1 <secret>", hasLower("bearer", "basic")},
-	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`), "<secret>", has("eyJ")}, // JWT
-	{regexp.MustCompile(`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`), "<secret>", hasLower("_live_", "_test_")},
-	{regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}`), "<secret>", hasLower("gh")},
-	{regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), "<secret>", has("AKIA")},
+	{regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9\-._~+/]+=*`), "$1 <secret>", hasLower("bearer", "basic"), nil},
+	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`), "<secret>", has("eyJ"), nil}, // JWT
+	{regexp.MustCompile(`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`), "<secret>", hasLower("_live_", "_test_"), nil},
+	{regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}`), "<secret>", hasLower("gh"), nil},
+	{regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), "<secret>", has("AKIA"), nil},
 	{regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key)(["']?\s*[:=]\s*["']?)[^\s"',;&]+`), "$1$2<secret>",
-		hasLower("pass", "pwd", "secret", "token", "key")},
-	{regexp.MustCompile(`\b(?:\d[ -]?){13,19}\b`), "<card>", digitRun(13)},
+		hasLower("pass", "pwd", "secret", "token", "key"), nil},
+	// Card numbers: 13-19 digits that pass the Luhn checksum, so long
+	// numeric IDs (order numbers, snowflake IDs) stay searchable.
+	{regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`), "<card>", digitRun(13), luhn},
 }
 
 // Value rules, most specific shapes first. Hex IDs and numbers come after
 // these, in Line.
 var valueRules = []rule{
-	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`), "<email>", has("@")},
-	{regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`), "<uuid>", atLeast('-', 4)},
-	{regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`), "<ip>", atLeast('.', 3)},
-	{regexp.MustCompile(`\b0x[0-9a-fA-F]+\b`), "<hex>", has("0x")},
+	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`), "<email>", has("@"), nil},
+	{regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`), "<uuid>", atLeast('-', 4), nil},
+	{regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`), "<ip>", atLeast('.', 3), nil},
+	{regexp.MustCompile(`\b0x[0-9a-fA-F]+\b`), "<hex>", has("0x"), nil},
 }
 
 // apply runs rules whose pre-check passes. Only secret rules need the
@@ -95,7 +100,18 @@ func apply(s string, rs []rule, needLower bool) string {
 		if !r.pre(s, lower) {
 			continue
 		}
-		if out := r.re.ReplaceAllString(s, r.repl); out != s {
+		var out string
+		if r.valid == nil {
+			out = r.re.ReplaceAllString(s, r.repl)
+		} else {
+			out = r.re.ReplaceAllStringFunc(s, func(m string) string {
+				if r.valid(m) {
+					return r.repl
+				}
+				return m
+			})
+		}
+		if out != s {
 			s = out
 			if needLower {
 				lower = strings.ToLower(s)
@@ -103,6 +119,27 @@ func apply(s string, rs []rule, needLower bool) string {
 		}
 	}
 	return s
+}
+
+// luhn reports whether the digits in s (spaces and hyphens ignored) pass
+// the Luhn checksum that every real card number passes.
+func luhn(s string) bool {
+	sum, n := 0, 0
+	for i := len(s) - 1; i >= 0; i-- {
+		c := s[i]
+		if c == ' ' || c == '-' {
+			continue
+		}
+		d := int(c - '0')
+		if n%2 == 1 {
+			if d *= 2; d > 9 {
+				d -= 9
+			}
+		}
+		sum += d
+		n++
+	}
+	return n >= 13 && sum%10 == 0
 }
 
 // Line masks secrets and variable values in one log line.
@@ -137,25 +174,7 @@ func maskTimes(s string) string {
 		if isDateEnd(s, i) {
 			start = i - 11
 		}
-		j := i + 8
-		if j+1 < len(s) && (s[j] == '.' || s[j] == ',') && isDigit(s[j+1]) {
-			j++
-			for j < len(s) && isDigit(s[j]) {
-				j++
-			}
-		}
-		switch {
-		case j < len(s) && s[j] == 'Z':
-			j++
-		case j+5 <= len(s) && (s[j] == '+' || s[j] == '-') && isDigit(s[j+1]) && isDigit(s[j+2]):
-			k := j + 3
-			if k < len(s) && s[k] == ':' {
-				k++
-			}
-			if k+2 <= len(s) && isDigit(s[k]) && isDigit(s[k+1]) {
-				j = k + 2
-			}
-		}
+		j := clockEnd(s, i)
 		if start < last {
 			continue
 		}
@@ -169,6 +188,31 @@ func maskTimes(s string) string {
 	}
 	b.WriteString(s[last:])
 	return b.String()
+}
+
+// clockEnd returns where a clock time starting at i ends, including a
+// fraction of a second and a zone.
+func clockEnd(s string, i int) int {
+	j := i + 8
+	if j+1 < len(s) && (s[j] == '.' || s[j] == ',') && isDigit(s[j+1]) {
+		j++
+		for j < len(s) && isDigit(s[j]) {
+			j++
+		}
+	}
+	switch {
+	case j < len(s) && s[j] == 'Z':
+		j++
+	case j+5 <= len(s) && (s[j] == '+' || s[j] == '-') && isDigit(s[j+1]) && isDigit(s[j+2]):
+		k := j + 3
+		if k < len(s) && s[k] == ':' {
+			k++
+		}
+		if k+2 <= len(s) && isDigit(s[k]) && isDigit(s[k+1]) {
+			j = k + 2
+		}
+	}
+	return j
 }
 
 // isClock reports whether s[i:] starts with HH:MM:SS.

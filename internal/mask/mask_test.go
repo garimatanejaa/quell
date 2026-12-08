@@ -51,6 +51,18 @@ func TestSecretsNeverSurvive(t *testing.T) {
 	}
 }
 
+func TestLongIDsAreNotCards(t *testing.T) {
+	// 4111111111111112 fails the Luhn check, so it's an ID, not a card.
+	for _, in := range []string{"order 4111111111111112 shipped", "tweet 1866103521234567890 liked"} {
+		if got := Secrets(in); got != in {
+			t.Errorf("Secrets(%q) = %q; long IDs should stay searchable", in, got)
+		}
+	}
+	if got := Secrets("card 4111-1111-1111-1111 ok"); got != "card <card> ok" {
+		t.Errorf("real card number not masked: %q", got)
+	}
+}
+
 func TestSecretsKeepsOrdinaryValues(t *testing.T) {
 	in := "user 42 at 10.0.0.1 ordered 3 items"
 	if got := Secrets(in); got != in {

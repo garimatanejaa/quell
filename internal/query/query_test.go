@@ -50,7 +50,8 @@ func service() *Service {
 				FirstSeen: now.Add(-3 * time.Hour), LastSeen: now, Source: "/app/app.log", First: 1},
 			{ID: 2, Template: "Payment timeout for order <num> after <num>ms", Count: 3, Level: "ERROR", IsError: true,
 				FirstSeen: now.Add(-20 * time.Minute), LastSeen: now.Add(-5 * time.Minute), Source: "/app/app.log", First: 902,
-				Sample: "ERROR Payment timeout for order 14963 after 30000ms\n\tat Gateway.charge(Gateway.java:88)"},
+				Sample: "ERROR Payment timeout for order 14963 after 30000ms\n\tat Gateway.charge(Gateway.java:88)",
+				Slots:  []patterns.Slot{{Index: 0, Name: "order", Kind: "num", Values: map[string]int{"14963": 3}, Seen: 3}}},
 			{ID: 3, Template: "db pool exhausted", Count: 1, Level: "ERROR", IsError: true,
 				FirstSeen: now.Add(-2 * time.Hour), LastSeen: now.Add(-2 * time.Hour), Source: "/app/app.log", First: 50},
 		},
@@ -91,7 +92,7 @@ func TestErrorsSince(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, got, "1 error pattern(s) since", "Payment timeout", "Gateway.java:88")
+	mustContain(t, got, "1 error pattern(s) since", "Payment timeout", "Gateway.java:88", "order: 14963 (3×)")
 	if strings.Contains(got, "db pool") {
 		t.Error("error last seen 2h ago should be left out of the last hour")
 	}

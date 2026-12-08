@@ -60,12 +60,23 @@ quell patterns app.log                    # top 20 patterns
 quell patterns -n 0 app.log               # every pattern
 quell patterns --errors app.log           # only patterns that look like errors
 quell patterns --samples app.log          # one example line under each pattern
+quell patterns --values app.log           # the most common values behind each <num>, <email>, ...
 quell patterns --json app.log             # machine-readable output
 npm run dev 2>&1 | quell patterns         # read from a pipe
 docker logs api 2>&1 | quell patterns     # any container's logs
 ```
 
 A `!` in the first column marks patterns that look like errors.
+
+`--values` answers "is this one user, or everyone?":
+
+```console
+!     5    0.3%  ERROR  payment failed for user <num> order <num>
+                        user: 42 (4×), 17 (1×)
+                        order: all different (5 values)
+```
+
+The MCP tools show the same breakdown for errors, so Claude Code sees it too.
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it); patterns and their counts are kept until you delete `.quell/`.
 
