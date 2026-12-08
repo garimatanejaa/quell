@@ -1,6 +1,9 @@
 package codemap
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFind(t *testing.T) {
 	ix, err := Build("testdata/repo")
@@ -65,5 +68,30 @@ func TestNoMatchForUnrelatedPattern(t *testing.T) {
 	ix, _ := Build("testdata/repo")
 	if locs := ix.Find("kafka consumer rebalanced partitions <num>", "", 3); len(locs) != 0 {
 		t.Errorf("unrelated pattern matched %+v", locs)
+	}
+}
+
+func TestRankSnippets(t *testing.T) {
+	// Two hits from a code-search server for the same words; the second is
+	// the statement that writes the pattern, starting at line 112 of its file.
+	hits := []Snippet{
+		{Repo: "booking-service", File: "src/Cache.java", Line: 150,
+			Code: "public void warm() {\n    log.info(\"Evicted cache stats ready for partner group {}\", g);\n}"},
+		{Repo: "booking-service", File: "src/PartnerBookingCacheService.java", Line: 112,
+			Code: "for (Long id : ids) {\n    cache.remove(id);\n    log.info(\"[PartnerBookingCacheService] Evicted cache for partnerId: {}\", id);\n}"},
+	}
+	locs := Rank("[PartnerBookingCacheService] Evicted cache for partnerId: <num>", "", hits, 3)
+	if len(locs) == 0 {
+		t.Fatal("no match")
+	}
+	if locs[0].File != "booking-service:src/PartnerBookingCacheService.java" || locs[0].Line != 114 {
+		t.Errorf("best = %s:%d, want booking-service:src/PartnerBookingCacheService.java:114", locs[0].File, locs[0].Line)
+	}
+}
+
+func TestQuery(t *testing.T) {
+	q := Query("[PartnerBookingCacheService] Evicted cache for partnerId: <num>", "service.cache.PartnerBookingCacheService")
+	if !strings.HasPrefix(q, "PartnerBookingCacheService ") || !strings.Contains(q, "Evicted") || strings.Contains(q, "num") {
+		t.Errorf("Query = %q", q)
 	}
 }

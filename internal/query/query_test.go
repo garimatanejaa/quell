@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/patterns"
 	"github.com/garimatanejaa/quell/internal/store"
 )
@@ -142,5 +143,43 @@ func TestParseSince(t *testing.T) {
 	}
 	if _, err := ParseSince("yesterday-ish", now); err == nil {
 		t.Error("want an error for unreadable input")
+	}
+}
+
+func noisySource() *fakeSource {
+	src := &fakeSource{}
+	src.ps = []patterns.Pattern{
+		{ID: 1, Template: "[PartnerBookingCacheService] Evicting cache for <num> partners", Count: 165, Level: "INFO",
+			Next: map[int]int{2: 165}, LastSeen: now},
+		{ID: 2, Template: "[PartnerBookingCacheService] Evicted cache for partnerId: <num>", Count: 165, Level: "INFO",
+			Logger: "service.cache.PartnerBookingCacheService", LastSeen: now},
+		{ID: 3, Template: "user <num> logged in", Count: 100, Level: "INFO", LastSeen: now},
+	}
+	return src
+}
+
+func TestNoiseWithoutCode(t *testing.T) {
+	s := New(noisySource())
+	s.Now = func() time.Time { return now }
+	got, err := s.Noise(context.Background(), 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "Logged twice for one event", "code query: PartnerBookingCacheService", "quell_match_code", "many more tokens")
+}
+
+func TestMatchCode(t *testing.T) {
+	s := New(noisySource())
+	hits := []codemap.Snippet{
+		{Repo: "booking-service", File: "src/PartnerBookingCacheService.java", Line: 130,
+			Code: "for (Long id : ids) {\n    log.info(\"[PartnerBookingCacheService] Evicted cache for partnerId: {}\", id);\n}"},
+	}
+	got, err := s.MatchCode(context.Background(), 2, hits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "booking-service:src/PartnerBookingCacheService.java:131")
+	if _, err := s.MatchCode(context.Background(), 2, nil); err == nil {
+		t.Error("want an error with no hits")
 	}
 }

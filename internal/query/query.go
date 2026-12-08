@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/patterns"
 	"github.com/garimatanejaa/quell/internal/store"
 )
@@ -29,6 +30,9 @@ var _ Source = (*store.Store)(nil)
 // Service answers queries.
 type Service struct {
 	Src Source
+	// Code is a local checkout to search for the code behind a pattern;
+	// nil when there is none.
+	Code *codemap.Index
 	// Now returns the current time; tests replace it.
 	Now func() time.Time
 }

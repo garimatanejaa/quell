@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/query"
 )
 
@@ -18,6 +19,10 @@ message with different values (IDs, numbers, times) count as one pattern.
 Use these tools instead of reading raw log files when debugging.
 Start with quell_overview or quell_errors, then quell_pattern_lines for the
 raw lines behind a pattern, or quell_search to follow one request ID.
+To find log lines worth removing, use quell_noise. To find the code that writes a
+pattern: if you have a code-search MCP tool (any code index), run the finding's code
+query with it and pass the hits to quell_match_code. Prefer that over grepping repos,
+which costs far more tokens.
 The logs come from "quell watch", which must be running to see new lines.`
 
 type overviewIn struct {
@@ -41,6 +46,22 @@ type searchIn struct {
 	Text      string `json:"text" jsonschema:"text to find in raw log lines, case insensitive, such as a request ID, order number or error message"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"how many lines to return, newest first; default 20"`
 	HideNoisy bool   `json:"hide_noisy,omitempty" jsonschema:"skip lines from the largest non-error patterns"`
+}
+
+type noiseIn struct {
+	Top int `json:"top,omitempty" jsonschema:"how many findings to list, biggest savings first; default 10"`
+}
+
+type hitIn struct {
+	Repo string `json:"repo,omitempty" jsonschema:"repository or service the hit is from, if known"`
+	File string `json:"file" jsonschema:"file path of the hit"`
+	Line int    `json:"line,omitempty" jsonschema:"the file line the code starts on; 1 if it starts at the top"`
+	Code string `json:"code" jsonschema:"the code text of the hit, as the code-search tool returned it"`
+}
+
+type matchIn struct {
+	PatternID int     `json:"pattern_id" jsonschema:"the pattern's id, the number after # in quell_noise or other tools"`
+	Hits      []hitIn `json:"hits" jsonschema:"hits from a code-search tool, run with the finding's code query"`
 }
 
 // New returns an MCP server answering from svc.
@@ -86,6 +107,28 @@ func New(svc *query.Service, version string) *mcp.Server {
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		return text(svc.Search(ctx, in.Text, in.Limit, in.HideNoisy))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "quell_noise",
+		Description: "Log lines worth removing: the same event logged twice, lines logged many times per request, high-volume lines, and fields that never change. " +
+			"Biggest savings first, each with the code that writes it (when Quell has a local checkout) or a code query to run with a code-search tool.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in noiseIn) (*mcp.CallToolResult, any, error) {
+		return text(svc.Noise(ctx, in.Top))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "quell_match_code",
+		Description: "Given hits from any code-search tool (file, code, and the line the code starts on), returns the exact file and line " +
+			"of the log statement that writes a pattern. Use it after running a quell_noise code query.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in matchIn) (*mcp.CallToolResult, any, error) {
+		hits := make([]codemap.Snippet, len(in.Hits))
+		for i, h := range in.Hits {
+			hits[i] = codemap.Snippet{Repo: h.Repo, File: h.File, Line: h.Line, Code: h.Code}
+		}
+		return text(svc.MatchCode(ctx, in.PatternID, hits))
 	})
 
 	return s
