@@ -85,7 +85,7 @@ func TestOldDatabaseGetsServiceColumns(t *testing.T) {
 	}
 	defer s.Close()
 	got, err := s.SearchLines(context.Background(), "old", nil, 5)
-	if err != nil || len(got) != 1 || got[0].Service != "" {
+	if err != nil || len(got) != 1 || got[0].Service != "" || got[0].Seen.Hour() != 10 {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
 	if _, err := s.Trace(context.Background(), "x", 5); err != nil {

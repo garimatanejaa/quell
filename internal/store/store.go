@@ -121,9 +121,49 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	// Made after the columns exist, for databases that just got them.
-	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS lines_trace ON lines (trace_id) WHERE trace_id != '';
-		CREATE INDEX IF NOT EXISTS lines_service ON lines (service, seen)`)
-	return err
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS lines_trace ON lines (trace_id) WHERE trace_id != '';
+		CREATE INDEX IF NOT EXISTS lines_service ON lines (service, seen)`); err != nil {
+		return err
+	}
+	return fixTimes(db)
+}
+
+// fixTimes rewrites line times saved by older versions, which trimmed
+// trailing zeros, in the fixed-width form that sorts in time order.
+func fixTimes(db *sql.DB) error {
+	n := len(fmtTime(time.Time{}))
+	rows, err := db.Query(`SELECT id, seen FROM lines WHERE length(seen) != ?`, n)
+	if err != nil {
+		return err
+	}
+	type fix struct {
+		id   int64
+		seen string
+	}
+	var fixes []fix
+	for rows.Next() {
+		var f fix
+		if err := rows.Scan(&f.id, &f.seen); err != nil {
+			rows.Close()
+			return err
+		}
+		fixes = append(fixes, f)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(fixes) == 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, f := range fixes {
+		if _, err := tx.Exec(`UPDATE lines SET seen = ? WHERE id = ?`, fmtTime(parseTime(f.seen)), f.id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func columns(db *sql.DB, table string) (map[string]bool, error) {
@@ -148,7 +188,12 @@ func (s *Store) Close() error { return s.db.Close() }
 
 const timeFormat = time.RFC3339Nano
 
-func fmtTime(t time.Time) string { return t.UTC().Format(timeFormat) }
+// storedTime writes times with a fixed nine-digit fraction, always in
+// UTC, so they sort as text in time order: with trailing zeros trimmed,
+// "10:00:01Z" would sort after "10:00:01.5Z".
+const storedTime = "2006-01-02T15:04:05.000000000Z07:00"
+
+func fmtTime(t time.Time) string { return t.UTC().Format(storedTime) }
 
 func parseTime(s string) time.Time {
 	t, _ := time.Parse(timeFormat, s)
