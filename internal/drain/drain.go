@@ -59,7 +59,14 @@ type Parser struct {
 	root     *node
 	clusters []*Cluster
 	lastID   int
+	// ids, when set, hands out new IDs instead of lastID, so several
+	// parsers can share one ID space.
+	ids *int
 }
+
+// ShareIDs makes the parser take new IDs from *next (incrementing it), so
+// several parsers, such as one per service, never reuse an ID.
+func (p *Parser) ShareIDs(next *int) { p.ids = next }
 
 // New returns an empty Parser.
 func New(cfg Config) *Parser {
@@ -91,8 +98,15 @@ func (p *Parser) Add(masked string) (*Cluster, bool) {
 		return c, false
 	}
 
-	p.lastID++
-	c := &Cluster{ID: p.lastID, Tokens: append([]string(nil), tokens...), Count: 1}
+	id := 0
+	if p.ids != nil {
+		*p.ids++
+		id = *p.ids
+	} else {
+		p.lastID++
+		id = p.lastID
+	}
+	c := &Cluster{ID: id, Tokens: append([]string(nil), tokens...), Count: 1}
 	p.clusters = append(p.clusters, c)
 	leaf.clusters = append(leaf.clusters, c)
 	return c, true
@@ -112,6 +126,9 @@ func (p *Parser) Restore(id int, template string, count int) *Cluster {
 	p.clusters = append(p.clusters, c)
 	if id > p.lastID {
 		p.lastID = id
+	}
+	if p.ids != nil && id > *p.ids {
+		*p.ids = id
 	}
 	return c
 }

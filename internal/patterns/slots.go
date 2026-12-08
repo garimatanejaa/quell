@@ -43,11 +43,10 @@ func (s *Slot) add(v string) {
 	s.Other++
 }
 
-// observeValues counts the values of one line into its pattern's slots.
-// masked is the masked line and rest the part of it the pattern is made
+// observeValues counts the values of one line (vs, from mask.Values) into
+// its pattern's slots. masked is the masked line and rest the part of it the pattern is made
 // from (masked without its timestamp and level prefix).
-func (p *Pattern) observeValues(original, masked, rest string) {
-	vs := mask.Values(original, masked)
+func (p *Pattern) observeValues(vs []mask.Value, masked, rest string) {
 	if len(vs) == 0 {
 		return
 	}

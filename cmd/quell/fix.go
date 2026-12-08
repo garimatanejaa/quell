@@ -6,11 +6,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 	"time"
 
 	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/fix"
 	"github.com/garimatanejaa/quell/internal/noise"
+	"github.com/garimatanejaa/quell/internal/patterns"
 	"github.com/garimatanejaa/quell/internal/store"
 )
 
@@ -27,6 +29,7 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 	pr := fs.Bool("pr", false, "like --branch, then push it and open a pull request with gh")
 	name := fs.String("name", "", "branch name for --branch and --pr (default quell/fix-logs-<time>)")
 	asJSON := fs.Bool("json", false, "print the plan as JSON instead of a diff")
+	service := fs.String("service", "", "the service this repository builds, when the logs come from several (default: the folder's name)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell fix [flags] [file ...]")
 		fmt.Fprintln(stderr, "Changes the code behind noisy log lines: deletes duplicates and lowers per-item lines to DEBUG.")
@@ -42,6 +45,9 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 
 	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin)
 	if err != nil {
+		return err
+	}
+	if ps, err = pickService(ps, *service, *repo); err != nil {
 		return err
 	}
 	rep := noise.Analyze(ps, noise.Options{})
@@ -96,6 +102,28 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 	}
 	fmt.Fprintln(stdout, url)
 	return nil
+}
+
+// pickService keeps the patterns of the service the repository builds,
+// when the logs come from more than one: the one named, or the one named
+// like the repository's folder.
+func pickService(ps []*patterns.Pattern, service, repo string) ([]*patterns.Pattern, error) {
+	services := serviceLines(ps)
+	if service == "" {
+		if len(services) <= 1 {
+			return ps, nil
+		}
+		abs, _ := filepath.Abs(repo)
+		service = filepath.Base(abs)
+		if _, ok := services[service]; !ok {
+			return nil, fmt.Errorf("these logs come from %d services; say which one %s builds with --service (have: %s)",
+				len(services), repo, serviceList(services))
+		}
+	}
+	if _, ok := services[service]; !ok {
+		return nil, fmt.Errorf("no service %q in these logs (have: %s)", service, serviceList(services))
+	}
+	return noise.Only(ps, service), nil
 }
 
 func printNotes(w io.Writer, plan fix.Plan) {

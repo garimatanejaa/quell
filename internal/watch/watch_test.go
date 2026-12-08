@@ -47,6 +47,7 @@ func (m *memStore) Positions(context.Context) (map[string]store.Position, error)
 }
 
 func (m *memStore) Prune(context.Context, time.Time) (int64, error) { return 0, nil }
+func (m *memStore) PruneEach(context.Context, int) (int64, error)   { return 0, nil }
 
 func (m *memStore) Save(_ context.Context, b store.Batch) error {
 	m.mu.Lock()
@@ -215,5 +216,39 @@ func TestWatchHoldsStackTraceUntilComplete(t *testing.T) {
 	}
 	if !strings.Contains(ps[0].Sample, "A.java:1") {
 		t.Errorf("stack trace not kept with its line: %q", ps[0].Sample)
+	}
+}
+
+func TestImportFolderOnceWithServicesAndTraces(t *testing.T) {
+	dir := t.TempDir()
+	logs := `{"msg":"order 1 created trace_id=abcdef0123","app":"orders","time":"2026-12-07T10:00:00Z"}
+{"msg":"charging order 1 trace_id=abcdef0123","app":"payments","time":"2026-12-07T10:00:01Z"}
+{"msg":"order 2 created trace_id=ffff000011","app":"orders","time":"2026-12-07T10:00:02Z"}
+`
+	os.WriteFile(filepath.Join(dir, "part-000"), []byte(logs), 0o644)
+	m := newMemStore()
+	var out bytes.Buffer
+	res, err := Import(context.Background(), ImportOptions{Paths: []string{dir}, Store: m, Out: &out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Read != 3 || len(m.lines) != 3 {
+		t.Fatalf("read %d, saved %d lines", res.Read, len(m.lines))
+	}
+	if l := m.lines[1]; l.Service != "payments" || l.TraceID != "abcdef0123" || l.Seen.Second() != 1 {
+		t.Errorf("line = %+v", l)
+	}
+	services := map[string]bool{}
+	for _, p := range m.patterns {
+		services[p.Service] = true
+	}
+	if !services["orders"] || !services["payments"] {
+		t.Errorf("pattern services: %v", services)
+	}
+
+	// Importing again skips the file.
+	res, err = Import(context.Background(), ImportOptions{Paths: []string{dir}, Store: m, Out: &out})
+	if err != nil || res.Read != 0 || len(m.lines) != 3 || !strings.Contains(out.String(), "already imported") {
+		t.Errorf("second import: read %d, %d lines, err %v\n%s", res.Read, len(m.lines), err, out.String())
 	}
 }

@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"io"
 	"regexp"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +33,10 @@ type Record struct {
 	Level string
 	// Line is the 1-based line number where the event starts.
 	Line int
+	// Service is the service (app, deployment) that wrote the event, read
+	// from fields such as service, app or deployment_name, or from a
+	// Kubernetes pod or container name. "" when the line doesn't say.
+	Service string
 	// Source is where the event came from, such as a file path. Read
 	// leaves it empty; callers that read several sources set it.
 	Source string
@@ -103,11 +109,30 @@ func (j *Joiner) SkipLines(n int) { j.n += n }
 func (j *Joiner) Lines() int { return j.n }
 
 // Push adds the next line, without its line ending.
-func (j *Joiner) Push(line string) {
-	j.n++
+func (j *Joiner) Push(line string) { j.push(prepareLine(line)) }
+
+// preparedLine is a line with its wrappers taken off and, in case it
+// starts an event, its record worked out. Preparing needs no state, so
+// ReadJoiner prepares many lines at once on all cores.
+type preparedLine struct {
+	u   unwrapped
+	rec Record
+}
+
+func prepareLine(line string) preparedLine {
 	u := unwrap(strings.TrimRight(line, "\r"))
+	pl := preparedLine{u: u}
+	if strings.TrimSpace(u.text) != "" && !isContinuation(u.text) {
+		pl.rec = u.record()
+	}
+	return pl
+}
+
+func (j *Joiner) push(pl preparedLine) {
+	j.n++
+	u := pl.u
 	text := u.text
-	if j.cur != nil {
+	if j.cur != nil && (u.obj == nil || serviceOf(u.obj) == j.cur.Service) {
 		blank := strings.TrimSpace(text) == ""
 		switch {
 		case j.inGoTrace && (blank || goTraceLineRe.MatchString(text)):
@@ -133,7 +158,10 @@ func (j *Joiner) Push(line string) {
 	}
 	j.inPyTrace = strings.HasPrefix(text, "Traceback (most recent call last):")
 	j.inGoTrace = goTraceStartRe.MatchString(text)
-	rec := u.record()
+	rec := pl.rec
+	if rec.Message == "" && rec.Raw == "" {
+		rec = u.record() // a continuation-looking line with nothing to continue
+	}
 	rec.Line = j.n
 	j.cur = &rec
 	j.raw.WriteString(text)
@@ -162,12 +190,53 @@ func (j *Joiner) Pending() bool { return j.cur != nil }
 // Read calls fn for each record in r, in order. It stops at the first
 // error from r and returns it; io.EOF is not an error.
 func Read(r io.Reader, fn func(Record)) error {
+	return ReadJoiner(r, NewJoiner(fn))
+}
+
+// ReadJoiner pushes every line of r into j, then flushes it. Lines are
+// unwrapped (JSON parsed, prefixes stripped) on all cores, then joined
+// in order.
+func ReadJoiner(r io.Reader, j *Joiner) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), MaxLineBytes)
-	j := NewJoiner(fn)
-	for sc.Scan() {
-		j.Push(sc.Text())
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 2 {
+		for sc.Scan() {
+			j.Push(sc.Text())
+		}
+		j.Flush()
+		return sc.Err()
 	}
+	const batch = 2048
+	lines := make([]string, 0, batch)
+	prep := make([]preparedLine, batch)
+	run := func() {
+		var wg sync.WaitGroup
+		chunk := (len(lines) + workers - 1) / workers
+		for lo := 0; lo < len(lines); lo += chunk {
+			hi := min(lo+chunk, len(lines))
+			wg.Add(1)
+			go func(lo, hi int) {
+				defer wg.Done()
+				for i := lo; i < hi; i++ {
+					prep[i] = prepareLine(lines[i])
+				}
+			}(lo, hi)
+		}
+		wg.Wait()
+		for i := range lines {
+			j.push(prep[i])
+			prep[i] = preparedLine{}
+		}
+		lines = lines[:0]
+	}
+	for sc.Scan() {
+		lines = append(lines, sc.Text())
+		if len(lines) == batch {
+			run()
+		}
+	}
+	run()
 	j.Flush()
 	return sc.Err()
 }
@@ -207,6 +276,7 @@ func (u unwrapped) record() Record {
 		r.Time = jsonTime(u.obj)
 		r.Logger = firstString(u.obj, loggerKeys)
 		r.TraceID = firstString(u.obj, traceKeys)
+		r.Service = serviceOf(u.obj)
 	}
 	if r.TraceID == "" {
 		r.TraceID = findTraceID(u.text)
@@ -236,18 +306,79 @@ var loggerKeys = []string{"logger", "logger_name", "loggerName", "name", "module
 
 var traceKeys = []string{"trace_id", "traceId", "traceID", "trace.id", "dd.trace_id", "request_id", "requestId"}
 
-// traceRe finds a trace or request ID written into the text, such as
-// "trace_id=22161c31..." or "traceId: 4bf92f35...".
-var traceRe = regexp.MustCompile(`(?i)\b(?:trace[_.-]?id|request[_.-]?id|x-request-id)["']?\s*[=:]\s*["']?([0-9A-Za-z-]{8,64})`)
-
+// findTraceID finds a trace or request ID written into the text, such as
+// "trace_id=22161c31...", "traceId: 4bf92f35..." or "X-Request-Id=...".
+// It scans by hand: a case-insensitive regex here was the slowest step of
+// reading long lines.
 func findTraceID(s string) string {
 	if !strings.Contains(s, "race") && !strings.Contains(s, "equest") && !strings.Contains(s, "RACE") && !strings.Contains(s, "EQUEST") {
 		return ""
 	}
-	if m := traceRe.FindStringSubmatch(s); m != nil {
-		return m[1]
+	for i := 0; i < len(s); i++ {
+		c := s[i] | 0x20
+		if c != 't' && c != 'r' {
+			continue
+		}
+		if i > 0 && isWordByte(s[i-1]) {
+			continue
+		}
+		var n int
+		switch {
+		case hasPrefixFold(s[i:], "trace"):
+			n = 5
+		case hasPrefixFold(s[i:], "request"):
+			n = 7
+		default:
+			continue
+		}
+		if id, ok := idAfter(s, i+n); ok {
+			return id
+		}
 	}
 	return ""
+}
+
+// idAfter reads `[_.-]id["']? *[=:] *["']?<id>` at s[i:].
+func idAfter(s string, i int) (string, bool) {
+	if i < len(s) && (s[i] == '_' || s[i] == '.' || s[i] == '-') {
+		i++
+	}
+	if !hasPrefixFold(s[i:], "id") {
+		return "", false
+	}
+	i += 2
+	if i < len(s) && (s[i] == '"' || s[i] == '\'') {
+		i++
+	}
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+		i++
+	}
+	if i >= len(s) || (s[i] != '=' && s[i] != ':') {
+		return "", false
+	}
+	i++
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+		i++
+	}
+	if i < len(s) && (s[i] == '"' || s[i] == '\'') {
+		i++
+	}
+	j := i
+	for j < len(s) && j-i < 64 && (s[j] == '-' || (isWordByte(s[j]) && s[j] != '_')) {
+		j++
+	}
+	if j-i < 8 {
+		return "", false
+	}
+	return s[i:j], true
+}
+
+func isWordByte(c byte) bool {
+	return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func hasPrefixFold(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
 }
 
 func firstString(obj map[string]any, keys []string) string {
