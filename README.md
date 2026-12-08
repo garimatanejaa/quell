@@ -76,7 +76,7 @@ A `!` in the first column marks patterns that look like errors.
                         order: all different (5 values)
 ```
 
-The MCP tools show the same breakdown for errors, so Claude Code sees it too.
+The MCP tools show the same breakdown for errors, so Claude Code sees it too. With a database saved by an older Quell, the breakdown counts only lines read since you upgraded.
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it); patterns and their counts are kept until you delete `.quell/`.
 
