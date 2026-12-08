@@ -39,6 +39,8 @@ type Finding struct {
 	// Patterns are the patterns involved; the one to change comes first.
 	Patterns []*patterns.Pattern `json:"-"`
 	IDs      []int               `json:"pattern_ids"`
+	// Service is the service whose code to change: the first pattern's.
+	Service string `json:"service,omitempty"`
 	// Save is how many lines (in the analysed logs) the change removes.
 	Save int `json:"save_lines"`
 	// Why explains the finding in one sentence; Fix says what to do.
@@ -83,16 +85,31 @@ type Report struct {
 	// high-volume lines to DEBUG, which hides them in production.
 	Cut    int `json:"cut_lines"`
 	Demote int `json:"demote_lines"`
+	// Services breaks the totals down by service, largest first, when the
+	// logs come from more than one.
+	Services []ServiceTotal `json:"services,omitempty"`
 }
 
-// Analyze finds noise among ps.
+// ServiceTotal is one service's share of a report.
+type ServiceTotal struct {
+	Service string `json:"service"`
+	Lines   int    `json:"lines"`
+	Save    int    `json:"save_lines"`
+	Cut     int    `json:"cut_lines"`
+	Demote  int    `json:"demote_lines"`
+}
+
+// Analyze finds noise among ps. Each service is judged on its own lines,
+// so a small service's chatty line isn't hidden by a big service's volume.
 func Analyze(ps []*patterns.Pattern, opt Options) Report {
 	opt = opt.withDefaults()
 	total := 0
 	byID := map[int]*patterns.Pattern{}
+	perService := map[string]int{}
 	for _, p := range ps {
 		total += p.Count
 		byID[p.ID] = p
+		perService[p.Service] += p.Count
 	}
 	rep := Report{Lines: total}
 	if total == 0 {
@@ -125,11 +142,20 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 				paired[a.ID], paired[b.ID] = true, true
 				// Suggest removing the later line; the first one usually
 				// carries the context.
-				fs = append(fs, Finding{
+				f := Finding{
 					Kind: Duplicate, Patterns: []*patterns.Pattern{b, a}, Save: b.Count,
 					Why: fmt.Sprintf("These two lines appear together %d times, one right after the other.", n),
 					Fix: "Keep one of them; move anything the second adds into the first.",
-				})
+				}
+				if a.Service != b.Service {
+					// One request, two services: the caller logs it and
+					// so does the service it called.
+					f.Why = fmt.Sprintf("The same event is logged by %s and then by %s, in the same request, %d times.", name(a.Service), name(b.Service), n)
+					f.Fix = fmt.Sprintf("Log it in one service only; usually keep it in %s, which did the work.", name(b.Service))
+					f.Patterns = []*patterns.Pattern{a, b}
+					f.Save = a.Count
+				}
+				fs = append(fs, f)
 			}
 		}
 	}
@@ -151,10 +177,14 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 			}
 		}
 		// Volume: a big share of all lines at INFO or below.
-		if share := float64(p.Count) / float64(total); share >= opt.VolumeShare && !paired[p.ID] {
+		if share := float64(p.Count) / float64(perService[p.Service]); share >= opt.VolumeShare && !paired[p.ID] {
+			of := "all lines"
+			if len(perService) > 1 {
+				of = name(p.Service) + "'s lines"
+			}
 			fs = append(fs, Finding{
 				Kind: HighVolume, Patterns: []*patterns.Pattern{p}, Save: p.Count,
-				Why: fmt.Sprintf("%.1f%% of all lines come from this one pattern.", 100*share),
+				Why: fmt.Sprintf("%.1f%% of %s come from this one pattern.", 100*share, of),
 				Fix: "If it isn't needed to debug production, log it at DEBUG; otherwise sample it.",
 			})
 		}
@@ -184,8 +214,9 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 
 	// Count each pattern's lines once in the totals.
 	type saving struct {
-		n      int
-		demote bool
+		n       int
+		demote  bool
+		service string
 	}
 	saved := map[int]saving{}
 	for i := range fs {
@@ -193,18 +224,38 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 		for _, p := range f.Patterns {
 			f.IDs = append(f.IDs, p.ID)
 		}
+		f.Service = f.Patterns[0].Service
 		id := f.Patterns[0].ID
 		if f.Save > saved[id].n {
-			saved[id] = saving{f.Save, f.Kind == HighVolume}
+			saved[id] = saving{f.Save, f.Kind == HighVolume, f.Service}
 		}
 	}
+	bySvc := map[string]*ServiceTotal{}
+	for svc, n := range perService {
+		bySvc[svc] = &ServiceTotal{Service: svc, Lines: n}
+	}
 	for _, s := range saved {
+		st := bySvc[s.service]
 		rep.Save += s.n
+		st.Save += s.n
 		if s.demote {
 			rep.Demote += s.n
+			st.Demote += s.n
 		} else {
 			rep.Cut += s.n
+			st.Cut += s.n
 		}
+	}
+	if len(bySvc) > 1 {
+		for _, st := range bySvc {
+			rep.Services = append(rep.Services, *st)
+		}
+		sort.Slice(rep.Services, func(i, j int) bool {
+			if rep.Services[i].Lines != rep.Services[j].Lines {
+				return rep.Services[i].Lines > rep.Services[j].Lines
+			}
+			return rep.Services[i].Service < rep.Services[j].Service
+		})
 	}
 	sort.SliceStable(fs, func(i, j int) bool {
 		if fs[i].Save != fs[j].Save {
@@ -254,10 +305,31 @@ func minmax(a, b int) (int, int) {
 	return b, a
 }
 
+func name(service string) string {
+	if service == "" {
+		return "an unnamed service"
+	}
+	return service
+}
+
+// Only returns the patterns of one service.
+func Only(ps []*patterns.Pattern, service string) []*patterns.Pattern {
+	var out []*patterns.Pattern
+	for _, p := range ps {
+		if p.Service == service {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // Title is a short heading for a finding.
 func (f Finding) Title() string {
 	switch f.Kind {
 	case Duplicate:
+		if len(f.Patterns) == 2 && f.Patterns[0].Service != f.Patterns[1].Service {
+			return "Logged by both caller and callee"
+		}
 		return "Logged twice for one event"
 	case PerRequestLoop:
 		return "Logged many times per request"

@@ -23,6 +23,7 @@ type Source interface {
 	Patterns(ctx context.Context) ([]patterns.Pattern, error)
 	Lines(ctx context.Context, patternID, limit int) ([]store.Line, error)
 	SearchLines(ctx context.Context, text string, skip []int, limit int) ([]store.Line, error)
+	Trace(ctx context.Context, traceID string, limit int) ([]store.Line, error)
 }
 
 var _ Source = (*store.Store)(nil)
@@ -48,9 +49,31 @@ const MaxRawBytes = 2000
 // to hide noise.
 const noisyCount = 5
 
-// Overview lists the error patterns, then the top patterns by volume.
-func (s *Service) Overview(ctx context.Context, top int) (string, error) {
+// patterns returns the saved patterns, only one service's when service is
+// set.
+func (s *Service) patterns(ctx context.Context, service string) ([]patterns.Pattern, error) {
 	ps, err := s.Src.Patterns(ctx)
+	if err != nil || service == "" {
+		return ps, err
+	}
+	var out []patterns.Pattern
+	have := map[string]bool{}
+	for _, p := range ps {
+		have[p.Service] = true
+		if p.Service == service {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no service %q in the saved logs; services: %s", service, joinKeys(have))
+	}
+	return out, nil
+}
+
+// Overview lists the error patterns, then the top patterns by volume.
+// With service set, only that service's.
+func (s *Service) Overview(ctx context.Context, top int, service string) (string, error) {
+	ps, err := s.patterns(ctx, service)
 	if err != nil {
 		return "", err
 	}
@@ -61,19 +84,54 @@ func (s *Service) Overview(ctx context.Context, top int) (string, error) {
 		top = 10
 	}
 	total, sources := 0, map[string]bool{}
+	type svcTotal struct{ lines, errs int }
+	services := map[string]*svcTotal{}
 	var errs []patterns.Pattern
 	for _, p := range ps {
 		total += p.Count
 		if p.Source != "" {
-			sources[p.Source] = true
+			sources[filepath.Base(p.Source)] = true
 		}
+		st := services[p.Service]
+		if st == nil {
+			st = &svcTotal{}
+			services[p.Service] = st
+		}
+		st.lines += p.Count
 		if p.IsError {
 			errs = append(errs, p)
+			st.errs++
 		}
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s log lines in %d patterns, from %s.\n", commas(total), len(ps), joinKeys(sources))
+	if len(sources) > 5 {
+		fmt.Fprintf(&b, "%s log lines in %d patterns, from %d files.\n", commas(total), len(ps), len(sources))
+	} else {
+		fmt.Fprintf(&b, "%s log lines in %d patterns, from %s.\n", commas(total), len(ps), joinKeys(sources))
+	}
+	if len(services) > 1 {
+		names := make([]string, 0, len(services))
+		for n := range services {
+			names = append(names, n)
+		}
+		sort.Slice(names, func(i, j int) bool { return services[names[i]].lines > services[names[j]].lines })
+		b.WriteString("Services:")
+		for i, n := range names {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			label := n
+			if label == "" {
+				label = "(unnamed)"
+			}
+			fmt.Fprintf(&b, " %s %s lines", label, commas(services[n].lines))
+			if e := services[n].errs; e > 0 {
+				fmt.Fprintf(&b, " (%d error patterns)", e)
+			}
+		}
+		b.WriteString(". Pass service to narrow any tool to one.\n")
+	}
 	sortByLastSeen(errs)
 	if len(errs) == 0 {
 		b.WriteString("\nNo error patterns.\n")
@@ -97,12 +155,13 @@ func (s *Service) Overview(ctx context.Context, top int) (string, error) {
 }
 
 // Errors lists error patterns seen since the given time ("" for all).
-func (s *Service) Errors(ctx context.Context, since string) (string, error) {
+// With service set, only that service's.
+func (s *Service) Errors(ctx context.Context, since, service string) (string, error) {
 	from, err := ParseSince(since, s.Now())
 	if err != nil {
 		return "", err
 	}
-	ps, err := s.Src.Patterns(ctx)
+	ps, err := s.patterns(ctx, service)
 	if err != nil {
 		return "", err
 	}
@@ -253,6 +312,10 @@ func (s *Service) writePattern(b *strings.Builder, p patterns.Pattern, total int
 	if total > 0 {
 		share = fmt.Sprintf(" %.1f%%", 100*float64(p.Count)/float64(total))
 	}
+	svc := ""
+	if p.Service != "" {
+		svc = "[" + p.Service + "] "
+	}
 	where := ""
 	if p.Source != "" {
 		where = fmt.Sprintf(", first at %s:%d", filepath.Base(p.Source), p.First)
@@ -261,7 +324,7 @@ func (s *Service) writePattern(b *strings.Builder, p patterns.Pattern, total int
 		where += ", logger " + p.Logger
 	}
 	now := s.Now()
-	fmt.Fprintf(b, "  #%d %s×%s %s  %s  (last %s%s)\n", p.ID, commas(p.Count), share, level, p.Template,
+	fmt.Fprintf(b, "  #%d %s%s×%s %s  %s  (last %s%s)\n", p.ID, svc, commas(p.Count), share, level, p.Template,
 		when(p.LastSeen, now), where)
 }
 
@@ -274,9 +337,78 @@ func writeBreakdown(b *strings.Builder, p patterns.Pattern) {
 
 func writeLines(b *strings.Builder, lines []store.Line, now time.Time) {
 	for _, l := range lines {
-		fmt.Fprintf(b, "- %s %s:%d (pattern #%d)\n  %s\n", when(l.Seen, now), filepath.Base(l.Source), l.Line,
+		svc := ""
+		if l.Service != "" {
+			svc = l.Service + " "
+		}
+		fmt.Fprintf(b, "- %s %s%s:%d (pattern #%d)\n  %s\n", when(l.Seen, now), svc, filepath.Base(l.Source), l.Line,
 			l.PatternID, indent(clip(l.Raw), "  "))
 	}
+}
+
+// MaxTraceLines caps the lines Trace returns.
+const MaxTraceLines = 500
+
+// Trace returns every kept line of one request (trace ID), from every
+// service, oldest first, with the time since the request's first line,
+// so an agent can follow a failing request end to end.
+func (s *Service) Trace(ctx context.Context, traceID string, limit int) (string, error) {
+	traceID = strings.TrimSpace(traceID)
+	if traceID == "" {
+		return "", errors.New("give a trace ID, such as one from quell_search or an error line")
+	}
+	if limit <= 0 || limit > MaxTraceLines {
+		limit = 200
+	}
+	lines, err := s.Src.Trace(ctx, traceID, limit+1)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if len(lines) == 0 {
+		fmt.Fprintf(&b, "No kept lines carry trace ID %q. Lines without trace IDs can still be found with quell_search.\n", traceID)
+		return b.String(), nil
+	}
+	more := len(lines) > limit
+	if more {
+		lines = lines[:limit]
+	}
+	var order []string
+	seen := map[string]bool{}
+	for _, l := range lines {
+		if !seen[l.Service] {
+			seen[l.Service] = true
+			name := l.Service
+			if name == "" {
+				name = "(unnamed)"
+			}
+			order = append(order, name)
+		}
+	}
+	start, end := lines[0].Seen, lines[len(lines)-1].Seen
+	fmt.Fprintf(&b, "Trace %s: %d line(s) from %s, %s to %s (%s). Oldest first:\n", traceID, len(lines),
+		strings.Join(order, " → "), when(start, s.Now()), end.Local().Format("15:04:05.000"), end.Sub(start).Round(time.Millisecond))
+	for _, l := range lines {
+		svc := l.Service
+		if svc == "" {
+			svc = "-"
+		}
+		fmt.Fprintf(&b, "+%-8s %s #%d  %s\n", offset(l.Seen.Sub(start)), svc, l.PatternID, indent(clip(l.Raw), "           "))
+	}
+	if more {
+		fmt.Fprintf(&b, "... more lines; ask with a higher limit (up to %d)\n", MaxTraceLines)
+	}
+	return b.String(), nil
+}
+
+func offset(d time.Duration) string {
+	switch {
+	case d < time.Second:
+		return fmt.Sprintf("%dms", d.Milliseconds())
+	case d < time.Minute:
+		return fmt.Sprintf("%.2fs", d.Seconds())
+	}
+	return d.Round(time.Second).String()
 }
 
 // ParseSince reads "since" values: "" (the beginning), a duration back

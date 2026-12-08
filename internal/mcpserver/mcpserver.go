@@ -18,19 +18,28 @@ const instructions = `Quell groups this project's logs into patterns: lines that
 message with different values (IDs, numbers, times) count as one pattern.
 Use these tools instead of reading raw log files when debugging.
 Start with quell_overview or quell_errors, then quell_pattern_lines for the
-raw lines behind a pattern, or quell_search to follow one request ID.
+raw lines behind a pattern. To follow one request across services, take its
+trace ID from a line and call quell_trace; quell_search finds lines by any text.
+When the logs come from several services, pass service to narrow a tool to one.
 To find log lines worth removing, use quell_noise. To find the code that writes a
 pattern: if you have a code-search MCP tool (any code index), run the finding's code
 query with it and pass the hits to quell_match_code. Prefer that over grepping repos,
 which costs far more tokens.
-The logs come from "quell watch", which must be running to see new lines.`
+The logs come from "quell watch" (live files) or "quell import" (exports).`
 
 type overviewIn struct {
-	Top int `json:"top,omitempty" jsonschema:"how many of the largest patterns to list; default 10"`
+	Top     int    `json:"top,omitempty" jsonschema:"how many of the largest patterns to list; default 10"`
+	Service string `json:"service,omitempty" jsonschema:"only this service's patterns, as named in quell_overview; empty for all services"`
 }
 
 type errorsIn struct {
-	Since string `json:"since,omitempty" jsonschema:"only errors seen since then: a duration back from now like 30m or 2h, a clock time today like 14:05, or an RFC 3339 timestamp; empty for all"`
+	Since   string `json:"since,omitempty" jsonschema:"only errors seen since then: a duration back from now like 30m or 2h, a clock time today like 14:05, or an RFC 3339 timestamp; empty for all"`
+	Service string `json:"service,omitempty" jsonschema:"only this service's patterns, as named in quell_overview; empty for all services"`
+}
+
+type traceIn struct {
+	TraceID string `json:"trace_id" jsonschema:"the trace or request ID, as written in the log lines (trace_id=...)"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"most lines to return, oldest first; default 200, at most 500"`
 }
 
 type newIn struct {
@@ -49,7 +58,8 @@ type searchIn struct {
 }
 
 type noiseIn struct {
-	Top int `json:"top,omitempty" jsonschema:"how many findings to list, biggest savings first; default 10"`
+	Top     int    `json:"top,omitempty" jsonschema:"how many findings to list, biggest savings first; default 10"`
+	Service string `json:"service,omitempty" jsonschema:"only this service's patterns, as named in quell_overview; empty for all services"`
 }
 
 type hitIn struct {
@@ -74,7 +84,7 @@ func New(svc *query.Service, version string) *mcp.Server {
 		Description: "Summary of this project's logs: every error pattern (most recent first), then the largest patterns by volume, with counts and ids.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in overviewIn) (*mcp.CallToolResult, any, error) {
-		return text(svc.Overview(ctx, in.Top))
+		return text(svc.Overview(ctx, in.Top, in.Service))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -82,7 +92,7 @@ func New(svc *query.Service, version string) *mcp.Server {
 		Description: "Error patterns in this project's logs, most recent first, each with an example line and its stack trace. Optionally only those seen since a time.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in errorsIn) (*mcp.CallToolResult, any, error) {
-		return text(svc.Errors(ctx, in.Since))
+		return text(svc.Errors(ctx, in.Since, in.Service))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -110,12 +120,21 @@ func New(svc *query.Service, version string) *mcp.Server {
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
+		Name: "quell_trace",
+		Description: "Every kept log line of one request (trace ID) from all services, oldest first, with the time since the request began. " +
+			"Use it to follow a failing request end to end: which service it passed through, in what order, and where it broke.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in traceIn) (*mcp.CallToolResult, any, error) {
+		return text(svc.Trace(ctx, in.TraceID, in.Limit))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
 		Name: "quell_noise",
 		Description: "Log lines worth removing: the same event logged twice, lines logged many times per request, high-volume lines, and fields that never change. " +
 			"Biggest savings first, each with the code that writes it (when Quell has a local checkout) or a code query to run with a code-search tool.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in noiseIn) (*mcp.CallToolResult, any, error) {
-		return text(svc.Noise(ctx, in.Top))
+		return text(svc.Noise(ctx, in.Top, in.Service))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

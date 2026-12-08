@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -34,9 +35,10 @@ const usage = `Quell turns noisy logs into a short list of patterns.
 
 Usage:
   quell watch [flags] file ...        follow log files and save their patterns
-  quell patterns [flags] [file ...]   group log lines into patterns
-  quell noise [flags] [file ...]      find log lines worth removing, and the code that writes them
-  quell fix [flags] [file ...]        change the code that writes noisy lines (diff, branch or PR)
+  quell import [flags] path ...       read finished logs (folders, .gz exports) into the database
+  quell patterns [flags] [path ...]   group log lines into patterns
+  quell noise [flags] [path ...]      find log lines worth removing, and the code that writes them
+  quell fix [flags] [path ...]        change the code that writes noisy lines (diff, branch or PR)
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
@@ -44,6 +46,7 @@ Usage:
 Examples:
   quell watch logs/app.log            follow a file; Ctrl-C to stop
   quell patterns --db                 show what watch has saved
+  quell import s3-export/             load a folder of .gz exports for quell mcp
   quell noise --repo . app.log        what to cut from the logs, with file:line
   quell fix app.log | git apply       apply the suggested changes
   quell fix --pr app.log              open a pull request, one commit per finding
@@ -70,6 +73,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return runWatch(ctx, args[1:], stdout, stderr)
+	case "import", "i":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runImport(ctx, args[1:], stdout, stderr)
 	case "patterns", "p":
 		return runPatterns(args[1:], stdin, stdout, stderr)
 	case "noise", "n":
@@ -104,8 +111,9 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 	sim := fs.Float64("sim", drain.DefaultConfig().SimThreshold, "similarity (0-1) a line needs to join a pattern")
 	db := fs.Bool("db", false, "show the patterns saved by quell watch instead of reading logs")
 	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
+	service := fs.String("service", "", "only this service's patterns")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell patterns [flags] [file ...]")
+		fmt.Fprintln(stderr, "Usage: quell patterns [flags] [file or folder ...]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -133,18 +141,20 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 		cfg := drain.DefaultConfig()
 		cfg.SimThreshold = *sim
 		a := patterns.New(cfg)
-		files := fs.Args()
-		if len(files) == 0 {
-			files = []string{"-"}
-		}
-		for _, name := range files {
-			if err := readInto(a, name, stdin); err != nil {
-				return err
-			}
+		if err := readAll(a, fs.Args(), stdin); err != nil {
+			return err
 		}
 		all, lines = a.Patterns(), a.Total()
 	}
 
+	services := serviceLines(all)
+	if *service != "" {
+		if _, ok := services[*service]; !ok {
+			return fmt.Errorf("no service %q in these logs (have: %s)", *service, serviceList(services))
+		}
+		all = onlyService(all, *service)
+		lines = services[*service]
+	}
 	shown := make([]*patterns.Pattern, 0, len(all))
 	for _, p := range all {
 		if p.Count < *minCount || (*errorsOnly && !p.IsError) {
@@ -167,8 +177,54 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 			Shown    []*patterns.Pattern `json:"shown"`
 		}{lines, len(all), shown})
 	}
-	printTable(stdout, lines, len(all), shown, cut, *samples, *values)
+	if *service == "" && len(services) > 1 {
+		fmt.Fprintf(stdout, "services: %s\n", serviceList(services))
+	}
+	printTable(stdout, lines, len(all), shown, cut, *samples, *values, *service == "" && len(services) > 1)
 	return nil
+}
+
+// serviceLines counts lines per service. Lines that name no service
+// count under "".
+func serviceLines(ps []*patterns.Pattern) map[string]int {
+	out := map[string]int{}
+	for _, p := range ps {
+		out[p.Service] += p.Count
+	}
+	return out
+}
+
+// serviceList names services, largest first, with their line counts.
+func serviceList(m map[string]int) string {
+	names := make([]string, 0, len(m))
+	for k := range m {
+		names = append(names, k)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if m[names[i]] != m[names[j]] {
+			return m[names[i]] > m[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	parts := make([]string, len(names))
+	for i, n := range names {
+		label := n
+		if label == "" {
+			label = "(unnamed)"
+		}
+		parts[i] = fmt.Sprintf("%s (%s lines)", label, commas(m[n]))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func onlyService(ps []*patterns.Pattern, service string) []*patterns.Pattern {
+	var out []*patterns.Pattern
+	for _, p := range ps {
+		if p.Service == service {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func loadSaved(path string) ([]patterns.Pattern, error) {
@@ -198,13 +254,8 @@ func loadPatterns(db bool, dbPath string, files []string, stdin io.Reader) ([]*p
 		return ps, nil
 	}
 	a := patterns.New(drain.DefaultConfig())
-	if len(files) == 0 {
-		files = []string{"-"}
-	}
-	for _, name := range files {
-		if err := readInto(a, name, stdin); err != nil {
-			return nil, err
-		}
+	if err := readAll(a, files, stdin); err != nil {
+		return nil, err
 	}
 	return a.Patterns(), nil
 }
@@ -217,8 +268,9 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	db := fs.Bool("db", false, "analyse the patterns saved by quell watch instead of reading logs")
 	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
 	asJSON := fs.Bool("json", false, "print JSON instead of text")
+	service := fs.String("service", "", "only this service's findings")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell noise [flags] [file ...]")
+		fmt.Fprintln(stderr, "Usage: quell noise [flags] [file or folder ...]")
 		fmt.Fprintln(stderr, "Finds log patterns that cost lines without telling you anything new.")
 		fs.PrintDefaults()
 	}
@@ -232,6 +284,11 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin)
 	if err != nil {
 		return err
+	}
+	if *service != "" {
+		if ps = noise.Only(ps, *service); len(ps) == 0 {
+			return fmt.Errorf("no service %q in these logs", *service)
+		}
 	}
 	rep := noise.Analyze(ps, noise.Options{})
 
@@ -288,6 +345,17 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if rep.Demote > 0 {
 		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
 	}
+	if len(rep.Services) > 1 {
+		fmt.Fprintln(stdout, "By service:")
+		for _, st := range rep.Services {
+			label := st.Service
+			if label == "" {
+				label = "(unnamed)"
+			}
+			fmt.Fprintf(stdout, "  %-28s %9s lines  cut %s (%.0f%%)  demote %s (%.0f%%)\n", label, commas(st.Lines),
+				commas(st.Cut), 100*float64(st.Cut)/float64(max(st.Lines, 1)), commas(st.Demote), 100*float64(st.Demote)/float64(max(st.Lines, 1)))
+		}
+	}
 	if ix == nil {
 		fmt.Fprintln(stdout, "Add --repo <source folder> to see the line of code behind each one.")
 	}
@@ -295,6 +363,9 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		head := f.Title()
 		if f.Save > 0 {
 			head += fmt.Sprintf(": saves %s lines (%.1f%%)", commas(f.Save), 100*float64(f.Save)/float64(rep.Lines))
+		}
+		if len(rep.Services) > 1 {
+			head = "[" + f.Service + "] " + head
 		}
 		fmt.Fprintf(stdout, "\n%d. %s\n", i+1, head)
 		for j, p := range f.Patterns {
@@ -358,6 +429,44 @@ func runMCP(ctx context.Context, args []string, stderr io.Writer) error {
 	return mcpserver.Serve(ctx, svc, version)
 }
 
+// runImport reads finished log files (exports, dumps) into the database.
+func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("import", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbPath := fs.String("db-path", store.DefaultPath, "where to save patterns")
+	keepLines := fs.Int("keep-lines", watch.DefaultKeepLines, "most raw lines to keep per service")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: quell import [flags] file-or-folder ...")
+		fmt.Fprintln(stderr, "Reads finished log files, such as S3 or CloudWatch exports (.gz included), into the database")
+		fmt.Fprintln(stderr, "so quell mcp can answer from them. Files already imported are skipped.")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if fs.NArg() == 0 {
+		fs.Usage()
+		return errors.New("give at least one file or folder to import")
+	}
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	res, err := watch.Import(ctx, watch.ImportOptions{Paths: fs.Args(), Store: st, Out: stderr, KeepLines: *keepLines})
+	if res != nil {
+		all := res.Analyzer.Patterns()
+		fmt.Fprintf(stdout, "quell: imported %s records into %s; %d patterns in all.\n", commas(res.Read), *dbPath, len(all))
+		if svcs := serviceLines(all); len(svcs) > 1 {
+			fmt.Fprintf(stdout, "services: %s\n", serviceList(svcs))
+		}
+	}
+	return err
+}
+
 func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("watch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -365,6 +474,7 @@ func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	fromEnd := fs.Bool("from-end", false, "skip what is already in a file the first time it is watched")
 	keepDays := fs.Int("keep-days", 7, "how many days to keep raw log lines (patterns are kept forever)")
 	quiet := fs.Bool("q", false, "don't print new patterns as they appear")
+	keepLines := fs.Int("keep-lines", watch.DefaultKeepLines, "most raw lines to keep per service")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell watch [flags] file ...")
 		fs.PrintDefaults()
@@ -392,11 +502,12 @@ func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	}
 	fmt.Fprintf(stdout, "quell: saving to %s (Ctrl-C to stop)\n", *dbPath)
 	res, err := watch.Run(ctx, watch.Options{
-		Paths:   fs.Args(),
-		Store:   st,
-		Out:     out,
-		FromEnd: *fromEnd,
-		Keep:    time.Duration(*keepDays) * 24 * time.Hour,
+		Paths:     fs.Args(),
+		Store:     st,
+		Out:       out,
+		FromEnd:   *fromEnd,
+		Keep:      time.Duration(*keepDays) * 24 * time.Hour,
+		KeepLines: *keepLines,
 	})
 	if res != nil {
 		all := res.Analyzer.Patterns()
@@ -409,23 +520,43 @@ func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		if len(shown) > 10 {
 			shown, cut = shown[:10], len(shown)-10
 		}
-		printTable(stdout, total, len(all), shown, cut, false, false)
+		printTable(stdout, total, len(all), shown, cut, false, false, len(serviceLines(all)) > 1)
 	}
 	return err
 }
 
-func readInto(a *patterns.Analyzer, name string, stdin io.Reader) error {
-	r := stdin
-	if name != "-" {
-		f, err := os.Open(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		r = f
+// readAll groups the named files into a: folders are read file by file
+// (S3 and CloudWatch exports), gzipped files are unpacked, and "-" or no
+// names at all mean standard input.
+func readAll(a *patterns.Analyzer, names []string, stdin io.Reader) error {
+	if len(names) == 0 {
+		names = []string{"-"}
 	}
-	if err := ingest.Read(r, a.Add); err != nil {
-		return fmt.Errorf("reading %s: %w", displayName(name), err)
+	files, err := ingest.Expand(names)
+	if err != nil {
+		return err
+	}
+	b := a.NewBatch()
+	defer b.Flush()
+	for _, name := range files {
+		var rc io.ReadCloser
+		if name == "-" {
+			rc, err = ingest.Unpack(io.NopCloser(stdin))
+		} else {
+			rc, err = ingest.Open(name)
+		}
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", displayName(name), err)
+		}
+		src := name
+		err = ingest.Read(rc, func(r ingest.Record) {
+			r.Source = src
+			b.Add(r)
+		})
+		rc.Close()
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", displayName(name), err)
+		}
 	}
 	return nil
 }
@@ -437,7 +568,7 @@ func displayName(name string) string {
 	return name
 }
 
-func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut int, samples, values bool) {
+func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut int, samples, values, showService bool) {
 	if lines == 0 {
 		fmt.Fprintln(w, "quell: no log lines read")
 		return
@@ -455,7 +586,23 @@ func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut in
 			countW = n
 		}
 	}
-	fmt.Fprintf(w, "  %*s  %6s  %-5s  %s\n", countW, "COUNT", "SHARE", "LEVEL", "PATTERN")
+	svcW := 0
+	if showService {
+		svcW = len("SERVICE")
+		for _, p := range shown {
+			svcW = max(svcW, min(len(p.Service), 24))
+		}
+	}
+	svc := func(s string) string {
+		if svcW == 0 {
+			return ""
+		}
+		if len(s) > svcW {
+			s = s[:svcW-1] + "…"
+		}
+		return fmt.Sprintf("%-*s  ", svcW, s)
+	}
+	fmt.Fprintf(w, "  %*s  %6s  %-5s  %s%s\n", countW, "COUNT", "SHARE", "LEVEL", svc("SERVICE"), "PATTERN")
 	for _, p := range shown {
 		level := p.Level
 		if level == "" {
@@ -466,15 +613,15 @@ func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut in
 			marker = "!"
 		}
 		share := 100 * float64(p.Count) / float64(lines)
-		fmt.Fprintf(w, "%s %*s  %5.1f%%  %-5s  %s\n", marker, countW, commas(p.Count), share, level, p.Template)
+		fmt.Fprintf(w, "%s %*s  %5.1f%%  %-5s  %s%s\n", marker, countW, commas(p.Count), share, level, svc(p.Service), p.Template)
 		if values {
 			for _, line := range p.Breakdown() {
-				fmt.Fprintf(w, "  %*s  %s\n", countW+15, "", line)
+				fmt.Fprintf(w, "  %*s  %s\n", countW+15+len(svc("")), "", line)
 			}
 		}
 		if samples {
 			first, _, _ := strings.Cut(p.Sample, "\n")
-			fmt.Fprintf(w, "  %*s  e.g. line %d: %s\n", countW+15, "", p.First, first)
+			fmt.Fprintf(w, "  %*s  e.g. line %d: %s\n", countW+15+len(svc("")), "", p.First, first)
 		}
 	}
 	if cut > 0 {

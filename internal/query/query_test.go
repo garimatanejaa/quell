@@ -44,6 +44,16 @@ func (f *fakeSource) SearchLines(_ context.Context, text string, skip []int, lim
 	return out, nil
 }
 
+func (f *fakeSource) Trace(_ context.Context, id string, limit int) ([]store.Line, error) {
+	var out []store.Line
+	for _, l := range f.lines {
+		if l.TraceID == id && len(out) < limit {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
 func service() *Service {
 	src := &fakeSource{
 		ps: []patterns.Pattern{
@@ -78,7 +88,7 @@ func mustContain(t *testing.T, got string, want ...string) {
 }
 
 func TestOverview(t *testing.T) {
-	got, err := service().Overview(context.Background(), 2)
+	got, err := service().Overview(context.Background(), 2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +99,7 @@ func TestOverview(t *testing.T) {
 }
 
 func TestErrorsSince(t *testing.T) {
-	got, err := service().Errors(context.Background(), "1h")
+	got, err := service().Errors(context.Background(), "1h", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +171,7 @@ func noisySource() *fakeSource {
 func TestNoiseWithoutCode(t *testing.T) {
 	s := New(noisySource())
 	s.Now = func() time.Time { return now }
-	got, err := s.Noise(context.Background(), 5)
+	got, err := s.Noise(context.Background(), 5, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,5 +191,45 @@ func TestMatchCode(t *testing.T) {
 	mustContain(t, got, "booking-service:src/PartnerBookingCacheService.java:131")
 	if _, err := s.MatchCode(context.Background(), 2, nil); err == nil {
 		t.Error("want an error with no hits")
+	}
+}
+
+func TestTraceAcrossServices(t *testing.T) {
+	t0 := now.Add(-time.Minute)
+	src := &fakeSource{
+		ps: []patterns.Pattern{
+			{ID: 1, Template: "checkout started for cart <num>", Count: 10, Service: "checkout"},
+			{ID: 2, Template: "charge failed: card declined", Count: 2, Service: "payments", IsError: true, Level: "ERROR"},
+		},
+		lines: []store.Line{
+			{PatternID: 1, Seen: t0, Service: "checkout", TraceID: "t1", Raw: "INFO checkout started for cart 7"},
+			{PatternID: 2, Seen: t0.Add(150 * time.Millisecond), Service: "payments", TraceID: "t1", Raw: "ERROR charge failed: card declined"},
+			{PatternID: 1, Seen: t0, Service: "checkout", TraceID: "t2", Raw: "INFO checkout started for cart 8"},
+		},
+	}
+	s := &Service{Src: src, Now: func() time.Time { return now }}
+	got, err := s.Trace(context.Background(), "t1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"2 line(s) from checkout → payments", "+0ms", "+150ms", "payments #2  ERROR charge failed"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("trace lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "cart 8") {
+		t.Errorf("another trace's line leaked in:\n%s", got)
+	}
+
+	got, _ = s.Overview(context.Background(), 5, "")
+	if !strings.Contains(got, "Services: checkout 10 lines, payments 2 lines (1 error patterns)") || !strings.Contains(got, "[payments]") {
+		t.Errorf("overview:\n%s", got)
+	}
+	got, _ = s.Overview(context.Background(), 5, "payments")
+	if strings.Contains(got, "checkout started") {
+		t.Errorf("service filter:\n%s", got)
+	}
+	if _, err := s.Errors(context.Background(), "", "nope"); err == nil || !strings.Contains(err.Error(), "checkout, payments") {
+		t.Errorf("unknown service: %v", err)
 	}
 }

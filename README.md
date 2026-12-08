@@ -27,22 +27,18 @@ Early development. Working today:
 
 - `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines (including Kubernetes and Spring/logback formats), masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
-- `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123".
-- `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one.
+- **Many services.** Each line gets a service name from its fields (`service`, `app`, `deployment_name`, Kubernetes labels, pod or container names, Fluent Bit tags), and each service's lines are grouped apart. `patterns`, `noise` and `fix` take `--service` to look at one, and so do the MCP tools. `quell fix` picks the service named like your repository's folder.
+- `quell import`: reads finished logs into the database, such as a folder of S3 or CloudWatch exports. Gzipped files are unpacked (by content, whatever their names). Importing the same folder again only reads new files. `patterns`, `noise` and `fix` read folders and `.gz` files directly too.
+- `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
+- `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
 - `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`).
 
 ## Roadmap
 
 Next, in order:
 
-1. **Across microservices.**
-   - A service name on every line (from fields like `deployment_name` or Kubernetes labels), with patterns kept per service.
-   - A `quell_trace` MCP tool that returns every line of one `trace_id` from all services, in time order, so an agent can follow a failing request end to end.
-   - Noise per service, and the same event logged by both caller and callee.
-   - Reading S3 and CloudWatch exports directly: `.gz` files and folders of them.
-   - Grouping on all CPU cores, and caps on raw lines kept per service.
-2. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
-3. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), a run on an hour of logs from several services, and releases with prebuilt binaries and Homebrew.
+1. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
+2. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), and a run on an hour of logs from several services.
 
 Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
 
@@ -118,7 +114,16 @@ A `!` in the first column marks patterns that look like errors.
 
 The MCP tools show the same breakdown for errors, so Claude Code sees it too. With a database saved by an older Quell, the breakdown counts only lines read since you upgraded.
 
-`quell watch` keeps raw lines for 7 days (`--keep-days` changes it); patterns and their counts are kept until you delete `.quell/`.
+Logs from many services, such as an S3 export of a Kubernetes cluster:
+
+```sh
+quell patterns s3-export/                       # every service; a SERVICE column shows whose line it is
+quell noise s3-export/                          # findings per service, and caller/callee duplicates
+quell noise --service booking-service s3-export/
+quell import s3-export/                         # save them for quell mcp (and quell_trace)
+```
+
+`quell watch` keeps raw lines for 7 days (`--keep-days` changes it) and at most 200,000 per service (`--keep-lines`), so one chatty service can't push out the others; patterns and their counts are kept until you delete `.quell/`.
 
 ## Use it from Claude Code
 
@@ -129,7 +134,7 @@ go install github.com/garimatanejaa/quell/cmd/quell@latest
 claude mcp add quell -- "$(go env GOPATH)/bin/quell" mcp
 ```
 
-Keep `quell watch` running on your logs. Claude Code then gets these read-only tools:
+Keep `quell watch` running on your logs, or `quell import` an export. Claude Code then gets these read-only tools (each that lists patterns takes an optional `service`):
 
 | Tool | What it answers |
 | --- | --- |
@@ -138,6 +143,7 @@ Keep `quell watch` running on your logs. Claude Code then gets these read-only t
 | `quell_new_patterns` | Patterns that first appeared since a time, such as a deploy |
 | `quell_pattern_lines` | The latest raw lines behind one pattern |
 | `quell_search` | Raw lines containing some text, such as a request ID |
+| `quell_trace` | Every line of one request (trace ID) from all services, in time order, with the time since it began |
 | `quell_noise` | Log lines worth removing, biggest savings first, each with its code location or a code query |
 | `quell_match_code` | Given hits from any code-search tool, the exact file and line that writes a pattern |
 
@@ -151,9 +157,9 @@ Quell masks API keys, tokens, passwords, JWTs, cloud keys and card-like numbers 
 
 ## How it works
 
-1. **Read.** Each log event becomes one record: stack-trace lines join the line above them, JSON lines are unpacked to their message and level.
+1. **Read.** Each log event becomes one record: stack-trace lines join the line above them (only from the same service), JSON lines are unpacked to their message, level, service and trace ID. Lines are unpacked and masked on all CPU cores, then grouped in order, so the result is the same as reading them one by one.
 2. **Mask.** Secrets, then values (emails, UUIDs, timestamps, IPs, hex IDs, numbers) become placeholders like `<num>`, so `user 42` and `user 97` look the same.
-3. **Group.** Drain routes each masked line through a small tree (by length, then first words) and joins it to the most similar pattern. Words that differ become `<*>`.
+3. **Group.** Each service has its own Drain tree. Drain routes each masked line through a small tree (by length, then first words) and joins it to the most similar pattern. Words that differ become `<*>`.
 
 ## Development
 

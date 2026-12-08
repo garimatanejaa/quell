@@ -22,8 +22,8 @@ either, finding the code means searching repos by hand: slower, and many more to
 // Noise lists log patterns worth removing, biggest savings first, each
 // with where its code is (when a local checkout is set) or a query to
 // find it with a code-search tool.
-func (s *Service) Noise(ctx context.Context, top int) (string, error) {
-	saved, err := s.Src.Patterns(ctx)
+func (s *Service) Noise(ctx context.Context, top int, service string) (string, error) {
+	saved, err := s.patterns(ctx, service)
 	if err != nil {
 		return "", err
 	}
@@ -42,6 +42,9 @@ func (s *Service) Noise(ctx context.Context, top int) (string, error) {
 	var b strings.Builder
 	pct := func(n int) float64 { return 100 * float64(n) / float64(rep.Lines) }
 	fmt.Fprintf(&b, "%s log lines in %d patterns.\n", commas(rep.Lines), len(ps))
+	for _, st := range rep.Services {
+		fmt.Fprintf(&b, "  %s: %s lines, cut %s, demote %s\n", st.Service, commas(st.Lines), commas(st.Cut), commas(st.Demote))
+	}
 	if len(rep.Findings) == 0 {
 		b.WriteString("No noise found: no duplicates, loops or high-volume lines.\n")
 		return b.String(), nil
@@ -60,12 +63,19 @@ func (s *Service) Noise(ctx context.Context, top int) (string, error) {
 			break
 		}
 		fmt.Fprintf(&b, "\n%d. %s", i+1, f.Title())
+		if len(rep.Services) > 1 {
+			fmt.Fprintf(&b, " in %s", f.Service)
+		}
 		if f.Save > 0 {
 			fmt.Fprintf(&b, ", saves %s lines (%.1f%%)", commas(f.Save), pct(f.Save))
 		}
 		b.WriteString("\n")
 		for _, p := range f.Patterns {
-			fmt.Fprintf(&b, "  #%d %s× %s\n", p.ID, commas(p.Count), p.Template)
+			svc := ""
+			if p.Service != "" {
+				svc = "[" + p.Service + "] "
+			}
+			fmt.Fprintf(&b, "  #%d %s%s× %s\n", p.ID, svc, commas(p.Count), p.Template)
 			if s.Code != nil {
 				locs := s.Code.Find(p.Template, p.Logger, 2)
 				if len(locs) == 0 {
@@ -101,6 +111,21 @@ func (s *Service) MatchCode(ctx context.Context, patternID int, hits []codemap.S
 	}
 	if p == nil {
 		return "", fmt.Errorf("no pattern #%d; quell_noise and quell_overview list the patterns and their ids", patternID)
+	}
+	// Hits from the pattern's own service's repository come first: a
+	// shared library may hold a similar line.
+	if p.Service != "" {
+		var own []codemap.Snippet
+		for _, h := range hits {
+			if strings.EqualFold(h.Repo, p.Service) {
+				own = append(own, h)
+			}
+		}
+		if len(own) > 0 {
+			if locs := codemap.Rank(p.Template, p.Logger, own, 3); len(locs) > 0 {
+				hits = own
+			}
+		}
 	}
 	locs := codemap.Rank(p.Template, p.Logger, hits, 3)
 	var b strings.Builder

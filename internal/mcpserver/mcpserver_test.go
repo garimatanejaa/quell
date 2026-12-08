@@ -28,6 +28,13 @@ func (fakeSource) Lines(context.Context, int, int) ([]store.Line, error) {
 	return []store.Line{{PatternID: 2, Seen: time.Now(), Source: "/tmp/app.log", Line: 3, Raw: "ERROR payment failed for order 77"}}, nil
 }
 
+func (fakeSource) Trace(_ context.Context, id string, _ int) ([]store.Line, error) {
+	if id != "abc123" {
+		return nil, nil
+	}
+	return []store.Line{{PatternID: 2, Service: "payments", TraceID: id, Raw: "ERROR payment failed"}}, nil
+}
+
 func (fakeSource) SearchLines(context.Context, string, []int, int) ([]store.Line, error) {
 	return nil, nil
 }
@@ -69,7 +76,7 @@ func TestListsTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{"quell_overview": false, "quell_errors": false, "quell_new_patterns": false,
-		"quell_pattern_lines": false, "quell_search": false, "quell_noise": false, "quell_match_code": false}
+		"quell_pattern_lines": false, "quell_search": false, "quell_noise": false, "quell_match_code": false, "quell_trace": false}
 	for _, tool := range res.Tools {
 		if _, ok := want[tool.Name]; ok {
 			want[tool.Name] = true
@@ -98,6 +105,10 @@ func TestToolCalls(t *testing.T) {
 		t.Errorf("quell_match_code = %q (error %v)", got, isErr)
 	}
 	// A bad argument comes back as a tool error the agent can read.
+	got, isErr = call(t, cs, "quell_trace", map[string]any{"trace_id": "abc123"})
+	if isErr || !strings.Contains(got, "payments #2  ERROR payment failed") {
+		t.Errorf("quell_trace = %q (error %v)", got, isErr)
+	}
 	got, isErr = call(t, cs, "quell_new_patterns", map[string]any{"since": "not a time"})
 	if !isErr || !strings.Contains(got, "can't read") {
 		t.Errorf("bad since = %q (error %v); want a readable tool error", got, isErr)

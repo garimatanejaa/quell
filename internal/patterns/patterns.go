@@ -4,8 +4,10 @@ package patterns
 
 import (
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garimatanejaa/quell/internal/drain"
@@ -28,6 +30,10 @@ type Pattern struct {
 	// it if the line has none.
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
+	// Service is the service that writes this pattern, when the logs name
+	// one. Each service's lines are grouped apart, so two services never
+	// share a pattern.
+	Service string `json:"service,omitempty"`
 	// Source is where the first line came from, such as a file path.
 	Source string `json:"source,omitempty"`
 	// Logger is the logger that wrote the first line, when the log format
@@ -47,9 +53,12 @@ type Pattern struct {
 
 // Analyzer collects patterns from records.
 type Analyzer struct {
-	parser *drain.Parser
-	byID   map[int]*Pattern
-	total  int
+	cfg drain.Config
+	// One parser per service, sharing one ID space.
+	parsers map[string]*drain.Parser
+	nextID  int
+	byID    map[int]*Pattern
+	total   int
 	// Recent requests, to count each pattern once per request and to see
 	// which pattern follows which. Two generations bound the memory.
 	traceCur, tracePrev map[string]*traceState
@@ -60,8 +69,19 @@ type Analyzer struct {
 
 // New returns an empty Analyzer.
 func New(cfg drain.Config) *Analyzer {
-	return &Analyzer{parser: drain.New(cfg), byID: map[int]*Pattern{}, Now: time.Now,
+	return &Analyzer{cfg: cfg, parsers: map[string]*drain.Parser{}, byID: map[int]*Pattern{}, Now: time.Now,
 		traceCur: map[string]*traceState{}, tracePrev: map[string]*traceState{}, lastBySource: map[string]int{}}
+}
+
+// parser returns the parser for a service's lines.
+func (a *Analyzer) parser(service string) *drain.Parser {
+	p, ok := a.parsers[service]
+	if !ok {
+		p = drain.New(a.cfg)
+		p.ShareIDs(&a.nextID)
+		a.parsers[service] = p
+	}
+	return p
 }
 
 type traceState struct {
@@ -102,7 +122,8 @@ func (a *Analyzer) follow(p *Pattern, r ingest.Record) {
 		}
 		prev, t.last = t.last, p.ID
 	} else {
-		prev, a.lastBySource[r.Source] = a.lastBySource[r.Source], p.ID
+		key := r.Source + "\x00" + r.Service
+		prev, a.lastBySource[key] = a.lastBySource[key], p.ID
 	}
 	if q := a.byID[prev]; q != nil {
 		if q.Next == nil {
@@ -117,7 +138,7 @@ func (a *Analyzer) follow(p *Pattern, r ingest.Record) {
 // Restore puts back a pattern saved earlier, before any new lines are
 // added, so counts and IDs carry on across restarts.
 func (a *Analyzer) Restore(p Pattern) {
-	c := a.parser.Restore(p.ID, p.Template, p.Count)
+	c := a.parser(p.Service).Restore(p.ID, p.Template, p.Count)
 	cp := p
 	if cp.Levels == nil {
 		cp.Levels = map[string]int{}
@@ -142,17 +163,90 @@ func (a *Analyzer) When(r ingest.Record) time.Time {
 // Add records one log event.
 func (a *Analyzer) Add(r ingest.Record) { a.Observe(r) }
 
+// prepared is the part of handling a record that needs no shared state,
+// so it can run on many cores at once.
+type prepared struct {
+	masked, rest string
+	values       []mask.Value
+}
+
+func prepare(r ingest.Record) prepared {
+	masked := mask.Line(r.Message)
+	return prepared{masked: masked, rest: stripPrefix(masked), values: mask.Values(r.Message, masked)}
+}
+
 // Observe records one log event and returns its pattern. The second
 // result is true when the event started a new pattern.
 func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
+	return a.apply(r, prepare(r))
+}
+
+// batchSize is how many records AddAll prepares at once.
+const batchSize = 4096
+
+// AddAll records many events, masking them on all CPU cores, and returns
+// each one's pattern. The result is the same as calling Observe on each
+// in order.
+func (a *Analyzer) AddAll(rs []ingest.Record) []*Pattern {
+	out := make([]*Pattern, len(rs))
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 2 || len(rs) < 256 {
+		for i, r := range rs {
+			out[i], _ = a.Observe(r)
+		}
+		return out
+	}
+	prep := make([]prepared, len(rs))
+	var wg sync.WaitGroup
+	chunk := (len(rs) + workers - 1) / workers
+	for lo := 0; lo < len(rs); lo += chunk {
+		hi := min(lo+chunk, len(rs))
+		wg.Add(1)
+		go func(lo, hi int) {
+			defer wg.Done()
+			for i := lo; i < hi; i++ {
+				prep[i] = prepare(rs[i])
+			}
+		}(lo, hi)
+	}
+	wg.Wait()
+	for i, r := range rs {
+		out[i], _ = a.apply(r, prep[i])
+	}
+	return out
+}
+
+// Batch collects records and adds them in batches with AddAll. Call
+// Flush at the end.
+type Batch struct {
+	a   *Analyzer
+	buf []ingest.Record
+}
+
+// NewBatch returns a Batch adding to a.
+func (a *Analyzer) NewBatch() *Batch { return &Batch{a: a} }
+
+// Add queues a record.
+func (b *Batch) Add(r ingest.Record) {
+	b.buf = append(b.buf, r)
+	if len(b.buf) >= batchSize {
+		b.Flush()
+	}
+}
+
+// Flush adds the queued records.
+func (b *Batch) Flush() {
+	b.a.AddAll(b.buf)
+	b.buf = b.buf[:0]
+}
+
+func (a *Analyzer) apply(r ingest.Record, pr prepared) (*Pattern, bool) {
 	a.total++
 	now := a.When(r)
-	masked := mask.Line(r.Message)
-	rest := stripPrefix(masked)
-	c, _ := a.parser.Add(rest)
+	c, _ := a.parser(r.Service).Add(pr.rest)
 	p, ok := a.byID[c.ID]
 	if !ok {
-		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, FirstSeen: now,
+		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, FirstSeen: now, Service: r.Service,
 			Source: r.Source, Logger: r.Logger, Sample: mask.Secrets(r.Raw), cluster: c}
 		a.byID[c.ID] = p
 	}
@@ -164,7 +258,7 @@ func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	if now.Before(p.FirstSeen) {
 		p.FirstSeen = now
 	}
-	p.observeValues(r.Message, masked, rest)
+	p.observeValues(pr.values, pr.masked, pr.rest)
 	a.follow(p, r)
 	if r.Level != "" {
 		p.Levels[r.Level]++

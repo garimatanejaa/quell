@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS patterns (
 	slots       TEXT    NOT NULL DEFAULT '[]',
 	logger      TEXT    NOT NULL DEFAULT '',
 	traces      INTEGER NOT NULL DEFAULT 0,
-	next        TEXT    NOT NULL DEFAULT '{}'
+	next        TEXT    NOT NULL DEFAULT '{}',
+	service     TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS lines (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,7 +45,9 @@ CREATE TABLE IF NOT EXISTS lines (
 	seen        TEXT    NOT NULL,
 	source      TEXT    NOT NULL,
 	line        INTEGER NOT NULL,
-	raw         TEXT    NOT NULL
+	raw         TEXT    NOT NULL,
+	service     TEXT    NOT NULL DEFAULT '',
+	trace_id    TEXT    NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS lines_pattern ON lines (pattern_id, seen);
 CREATE INDEX IF NOT EXISTS lines_seen ON lines (seen);
@@ -88,34 +91,56 @@ func Open(path string) (*Store, error) {
 
 // migrate adds columns that databases from older Quell versions lack.
 func migrate(db *sql.DB) error {
-	rows, err := db.Query(`SELECT name FROM pragma_table_info('patterns')`)
-	if err != nil {
-		return err
+	for _, t := range []struct {
+		table string
+		cols  []struct{ name, def string }
+	}{
+		{"patterns", []struct{ name, def string }{
+			{"last_line", "INTEGER NOT NULL DEFAULT 0"},
+			{"slots", "TEXT NOT NULL DEFAULT '[]'"},
+			{"logger", "TEXT NOT NULL DEFAULT ''"},
+			{"traces", "INTEGER NOT NULL DEFAULT 0"},
+			{"next", "TEXT NOT NULL DEFAULT '{}'"},
+			{"service", "TEXT NOT NULL DEFAULT ''"},
+		}},
+		{"lines", []struct{ name, def string }{
+			{"service", "TEXT NOT NULL DEFAULT ''"},
+			{"trace_id", "TEXT NOT NULL DEFAULT ''"},
+		}},
+	} {
+		have, err := columns(db, t.table)
+		if err != nil {
+			return err
+		}
+		for _, c := range t.cols {
+			if !have[c.name] {
+				if _, err := db.Exec(`ALTER TABLE ` + t.table + ` ADD COLUMN ` + c.name + ` ` + c.def); err != nil {
+					return err
+				}
+			}
+		}
 	}
+	// Made after the columns exist, for databases that just got them.
+	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS lines_trace ON lines (trace_id) WHERE trace_id != '';
+		CREATE INDEX IF NOT EXISTS lines_service ON lines (service, seen)`)
+	return err
+}
+
+func columns(db *sql.DB, table string) (map[string]bool, error) {
+	rows, err := db.Query(`SELECT name FROM pragma_table_info('` + table + `')`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	have := map[string]bool{}
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		have[name] = true
 	}
-	rows.Close()
-	for _, c := range []struct{ name, def string }{
-		{"last_line", "INTEGER NOT NULL DEFAULT 0"},
-		{"slots", "TEXT NOT NULL DEFAULT '[]'"},
-		{"logger", "TEXT NOT NULL DEFAULT ''"},
-		{"traces", "INTEGER NOT NULL DEFAULT 0"},
-		{"next", "TEXT NOT NULL DEFAULT '{}'"},
-	} {
-		if !have[c.name] {
-			if _, err := db.Exec(`ALTER TABLE patterns ADD COLUMN ` + c.name + ` ` + c.def); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return have, rows.Err()
 }
 
 // Close closes the database.
@@ -133,7 +158,7 @@ func parseTime(s string) time.Time {
 // Patterns returns every saved pattern, largest first.
 func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, template, count, level, levels, is_error,
-		first_seen, last_seen, source, first_line, last_line, sample, slots, logger, traces, next FROM patterns ORDER BY count DESC, id`)
+		first_seen, last_seen, source, first_line, last_line, sample, slots, logger, traces, next, service FROM patterns ORDER BY count DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +169,7 @@ func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 		var levels, first, last, slots, next string
 		var isErr int
 		if err := rows.Scan(&p.ID, &p.Template, &p.Count, &p.Level, &levels, &isErr,
-			&first, &last, &p.Source, &p.First, &p.Last, &p.Sample, &slots, &p.Logger, &p.Traces, &next); err != nil {
+			&first, &last, &p.Source, &p.First, &p.Last, &p.Sample, &slots, &p.Logger, &p.Traces, &next, &p.Service); err != nil {
 			return nil, err
 		}
 		p.Levels = map[string]int{}
@@ -192,6 +217,8 @@ type Line struct {
 	Source    string
 	Line      int
 	Raw       string
+	Service   string
+	TraceID   string
 }
 
 // Batch is everything one save writes, in a single transaction.
@@ -215,8 +242,8 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 
 	if len(b.Patterns) > 0 {
 		st, err := tx.PrepareContext(ctx, `INSERT INTO patterns
-			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, last_line, sample, slots, logger, traces, next)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, last_line, sample, slots, logger, traces, next, service)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET template = excluded.template, count = excluded.count,
 				level = excluded.level, levels = excluded.levels, is_error = excluded.is_error,
 				last_seen = excluded.last_seen, last_line = excluded.last_line, slots = excluded.slots,
@@ -237,20 +264,20 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 			}
 			if _, err := st.ExecContext(ctx, p.ID, p.Template, p.Count, p.Level, string(levels), boolInt(p.IsError),
 				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Last, p.Sample, string(slots), p.Logger,
-				p.Traces, string(next)); err != nil {
+				p.Traces, string(next), p.Service); err != nil {
 				return err
 			}
 		}
 	}
 
 	if len(b.Lines) > 0 {
-		st, err := tx.PrepareContext(ctx, `INSERT INTO lines (pattern_id, seen, source, line, raw) VALUES (?, ?, ?, ?, ?)`)
+		st, err := tx.PrepareContext(ctx, `INSERT INTO lines (pattern_id, seen, source, line, raw, service, trace_id) VALUES (?, ?, ?, ?, ?, ?, ?)`)
 		if err != nil {
 			return err
 		}
 		defer st.Close()
 		for _, l := range b.Lines {
-			if _, err := st.ExecContext(ctx, l.PatternID, fmtTime(l.Seen), l.Source, l.Line, l.Raw); err != nil {
+			if _, err := st.ExecContext(ctx, l.PatternID, fmtTime(l.Seen), l.Source, l.Line, l.Raw, l.Service, l.TraceID); err != nil {
 				return err
 			}
 		}
@@ -279,37 +306,13 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 
 // Lines returns up to limit raw lines of a pattern, newest first.
 func (s *Store) Lines(ctx context.Context, patternID, limit int) ([]Line, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT pattern_id, seen, source, line, raw FROM lines
+	return s.lines(ctx, `SELECT `+lineCols+` FROM lines
 		WHERE pattern_id = ? ORDER BY seen DESC, id DESC LIMIT ?`, patternID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Line
-	for rows.Next() {
-		var l Line
-		var seen string
-		if err := rows.Scan(&l.PatternID, &seen, &l.Source, &l.Line, &l.Raw); err != nil {
-			return nil, err
-		}
-		l.Seen = parseTime(seen)
-		out = append(out, l)
-	}
-	return out, rows.Err()
 }
 
-// SearchLines returns up to limit raw lines containing text (case
-// insensitive), newest first. Lines of the patterns in skip are left out,
-// so noisy patterns don't crowd the results.
-func (s *Store) SearchLines(ctx context.Context, text string, skip []int, limit int) ([]Line, error) {
-	q := `SELECT pattern_id, seen, source, line, raw FROM lines WHERE instr(lower(raw), lower(?)) > 0`
-	args := []any{text}
-	for _, id := range skip {
-		q += ` AND pattern_id != ?`
-		args = append(args, id)
-	}
-	q += ` ORDER BY seen DESC, id DESC LIMIT ?`
-	args = append(args, limit)
+const lineCols = `pattern_id, seen, source, line, raw, service, trace_id`
+
+func (s *Store) lines(ctx context.Context, q string, args ...any) ([]Line, error) {
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -319,13 +322,47 @@ func (s *Store) SearchLines(ctx context.Context, text string, skip []int, limit 
 	for rows.Next() {
 		var l Line
 		var seen string
-		if err := rows.Scan(&l.PatternID, &seen, &l.Source, &l.Line, &l.Raw); err != nil {
+		if err := rows.Scan(&l.PatternID, &seen, &l.Source, &l.Line, &l.Raw, &l.Service, &l.TraceID); err != nil {
 			return nil, err
 		}
 		l.Seen = parseTime(seen)
 		out = append(out, l)
 	}
 	return out, rows.Err()
+}
+
+// Trace returns up to limit raw lines of one request, from every
+// service, oldest first, so a request can be followed end to end.
+func (s *Store) Trace(ctx context.Context, traceID string, limit int) ([]Line, error) {
+	return s.lines(ctx, `SELECT `+lineCols+` FROM lines
+		WHERE trace_id = ? ORDER BY seen, id LIMIT ?`, traceID, limit)
+}
+
+// PruneEach keeps at most keep raw lines per service, the newest, and
+// deletes the rest, so one chatty service can't push out the others.
+func (s *Store) PruneEach(ctx context.Context, keep int) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM lines WHERE id IN (
+		SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY service ORDER BY seen DESC, id DESC) AS n FROM lines)
+		WHERE n > ?)`, keep)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SearchLines returns up to limit raw lines containing text (case
+// insensitive), newest first. Lines of the patterns in skip are left out,
+// so noisy patterns don't crowd the results.
+func (s *Store) SearchLines(ctx context.Context, text string, skip []int, limit int) ([]Line, error) {
+	q := `SELECT ` + lineCols + ` FROM lines WHERE instr(lower(raw), lower(?)) > 0`
+	args := []any{text}
+	for _, id := range skip {
+		q += ` AND pattern_id != ?`
+		args = append(args, id)
+	}
+	q += ` ORDER BY seen DESC, id DESC LIMIT ?`
+	args = append(args, limit)
+	return s.lines(ctx, q, args...)
 }
 
 func boolInt(b bool) int {

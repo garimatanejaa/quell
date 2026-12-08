@@ -91,3 +91,43 @@ func TestErrorsAreNeverNoise(t *testing.T) {
 		t.Errorf("errors reported as noise: %+v", r.Findings)
 	}
 }
+
+func TestCallerAndCalleeLogTheSameEvent(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 40; i++ {
+		tr := "trace_id=" + strings.Repeat(string(rune('a'+i%26)), 8) + string(rune('0'+i/26))
+		b.WriteString(`{"msg":"Creating payment for order 1` + string(rune('0'+i%10)) + ` ` + tr + `","app":"checkout","level":"info"}` + "\n")
+		b.WriteString(`{"msg":"Creating payment for order 1` + string(rune('0'+i%10)) + ` amount 20 ` + tr + `","app":"payments","level":"info"}` + "\n")
+		b.WriteString(`{"msg":"payments health ok ` + tr + `","app":"payments","level":"info"}` + "\n")
+	}
+	r := analyze(t, b.String())
+	f := find(r, Duplicate)
+	if f == nil {
+		t.Fatalf("no duplicate; findings: %+v", r.Findings)
+	}
+	if f.Service != "checkout" || f.Title() != "Logged by both caller and callee" || !strings.Contains(f.Why, "checkout and then by payments") {
+		t.Errorf("finding: service %q title %q why %q", f.Service, f.Title(), f.Why)
+	}
+	if len(r.Services) != 2 || r.Services[0].Service != "payments" || r.Services[1].Cut != 40 {
+		t.Errorf("services: %+v", r.Services)
+	}
+}
+
+func TestVolumeIsPerService(t *testing.T) {
+	var b strings.Builder
+	// A big service with many kinds of lines, and a small one where one
+	// line is most of its output.
+	for i := 0; i < 2000; i++ {
+		b.WriteString(`{"msg":"big event kind` + string(rune('a'+i%26)) + string(rune('a'+i/26%26)) + ` done","app":"big","level":"info"}` + "\n")
+	}
+	for i := 0; i < 30; i++ {
+		b.WriteString(`{"msg":"small poll tick","app":"small","level":"info"}` + "\n")
+	}
+	r := analyze(t, b.String())
+	for _, f := range r.Findings {
+		if f.Kind == HighVolume && f.Service == "small" && strings.Contains(f.Why, "small's lines") {
+			return
+		}
+	}
+	t.Fatalf("small's line not flagged (it is under 2%% of all lines, but all of small's): %+v", r.Findings)
+}

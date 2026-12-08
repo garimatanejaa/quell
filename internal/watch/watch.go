@@ -24,6 +24,7 @@ type Store interface {
 	Patterns(ctx context.Context) ([]patterns.Pattern, error)
 	Positions(ctx context.Context) (map[string]store.Position, error)
 	Prune(ctx context.Context, before time.Time) (int64, error)
+	PruneEach(ctx context.Context, keep int) (int64, error)
 	Save(ctx context.Context, b store.Batch) error
 }
 
@@ -40,6 +41,9 @@ type Options struct {
 	FromEnd bool
 	// Keep is how long raw lines are kept. Zero means 7 days.
 	Keep time.Duration
+	// KeepLines caps the raw lines kept per service, newest first. Zero
+	// means DefaultKeepLines.
+	KeepLines int
 	// SaveEvery is how often changes are written. Zero means 1 second.
 	SaveEvery time.Duration
 	// IdleFlush is how long a file must be quiet before a held record
@@ -49,6 +53,12 @@ type Options struct {
 	// Poll is how often files are checked for new data. Zero means 250ms.
 	Poll time.Duration
 }
+
+// DefaultKeepLines is how many raw lines per service are kept by default.
+const DefaultKeepLines = 200_000
+
+// pruneEvery is how many saves pass between trims to KeepLines.
+const pruneEvery = 60
 
 // Result summarizes a finished watch.
 type Result struct {
@@ -92,6 +102,9 @@ func Run(ctx context.Context, opt Options) (*Result, error) {
 	if opt.IdleFlush <= 0 {
 		opt.IdleFlush = 500 * time.Millisecond
 	}
+	if opt.KeepLines <= 0 {
+		opt.KeepLines = DefaultKeepLines
+	}
 
 	a := patterns.New(drain.DefaultConfig())
 	saved, err := opt.Store.Patterns(ctx)
@@ -106,6 +119,9 @@ func Run(ctx context.Context, opt Options) (*Result, error) {
 		return nil, fmt.Errorf("loading read positions: %w", err)
 	}
 	if _, err := opt.Store.Prune(ctx, time.Now().Add(-opt.Keep)); err != nil {
+		return nil, fmt.Errorf("pruning old lines: %w", err)
+	}
+	if _, err := opt.Store.PruneEach(ctx, opt.KeepLines); err != nil {
 		return nil, fmt.Errorf("pruning old lines: %w", err)
 	}
 
@@ -155,6 +171,7 @@ func Run(ctx context.Context, opt Options) (*Result, error) {
 	ticker := time.NewTicker(minDur(opt.SaveEvery, opt.IdleFlush) / 2)
 	defer ticker.Stop()
 	lastSave := time.Now()
+	saves := 0
 	var runErr error
 
 loop:
@@ -179,6 +196,12 @@ loop:
 					break loop
 				}
 				lastSave = now
+				if saves++; saves%pruneEvery == 0 {
+					if _, err := opt.Store.PruneEach(ctx, opt.KeepLines); err != nil {
+						runErr = err
+						break loop
+					}
+				}
 			}
 		}
 	}
@@ -275,7 +298,8 @@ func (w *watcher) record(s *source, r ingest.Record) {
 	w.read++
 	s.read++
 	w.dirty[p.ID] = p
-	w.pending = append(w.pending, store.Line{PatternID: p.ID, Seen: seen, Source: s.path, Line: r.Line, Raw: mask.Secrets(r.Raw)})
+	w.pending = append(w.pending, store.Line{PatternID: p.ID, Seen: seen, Source: s.path, Line: r.Line, Raw: mask.Secrets(r.Raw),
+		Service: r.Service, TraceID: r.TraceID})
 	if isNew && s.caughtUp && w.opt.Out != nil {
 		marker := " "
 		if p.IsError {
