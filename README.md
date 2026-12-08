@@ -29,20 +29,20 @@ Early development. Working today:
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123".
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one.
+- `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`).
 
 ## Roadmap
 
 Next, in order:
 
-1. **Fix PRs (`quell fix`).** Turn `quell noise` findings into code changes: delete a duplicate log statement, lower a per-item loop line to DEBUG, and (with `--demote`) lower high-volume lines. Fields that never change are listed for review. It prints the diff by default; `--branch` makes a git branch and `--pr` opens a pull request through the GitHub CLI, one commit per finding. Java/SLF4J first, then Python, Go, JavaScript and Rust.
-2. **Across microservices.**
+1. **Across microservices.**
    - A service name on every line (from fields like `deployment_name` or Kubernetes labels), with patterns kept per service.
    - A `quell_trace` MCP tool that returns every line of one `trace_id` from all services, in time order, so an agent can follow a failing request end to end.
    - Noise per service, and the same event logged by both caller and callee.
    - Reading S3 and CloudWatch exports directly: `.gz` files and folders of them.
    - Grouping on all CPU cores, and caps on raw lines kept per service.
-3. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
-4. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), a run on an hour of logs from several services, and releases with prebuilt binaries and Homebrew.
+2. **Code from any code-index MCP server.** Done for agents: `quell_noise` plus `quell_match_code` work with whatever code-search MCP the agent has, with no setup in Quell. Next: use the same lookup when `quell fix` works across many services, checking out only the repos that need a change. Fix PRs still edit a local checkout.
+3. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), a run on an hour of logs from several services, and releases with prebuilt binaries and Homebrew.
 
 Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
 
@@ -80,6 +80,18 @@ Find what to cut, and where in your code:
 quell noise --repo ~/src/my-service app.log   # from a log file
 quell noise --db --repo .                      # from what watch saved
 ```
+
+Then change the code (run it in your service's git checkout):
+
+```sh
+quell fix app.log                     # print the diff; nothing changes
+quell fix app.log | git apply         # apply it
+quell fix --branch app.log            # a new branch, one commit per change
+quell fix --pr app.log                # ...then push it and open a pull request (needs gh)
+quell fix --demote --pr app.log       # also lower high-volume lines to DEBUG
+```
+
+`quell fix` only edits a statement it can find in exactly one place, and skips a change it can't make safely (a log call that is the body of an `if` without braces, a logger with no DEBUG level), saying why. Removing a line can leave a variable unused, so build and run your tests before merging.
 
 To group a file or a pipe once, without saving:
 

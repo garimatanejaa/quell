@@ -17,6 +17,7 @@ import (
 
 	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/drain"
+	"github.com/garimatanejaa/quell/internal/fix"
 	"github.com/garimatanejaa/quell/internal/ingest"
 	"github.com/garimatanejaa/quell/internal/mcpserver"
 	"github.com/garimatanejaa/quell/internal/noise"
@@ -35,6 +36,7 @@ Usage:
   quell watch [flags] file ...        follow log files and save their patterns
   quell patterns [flags] [file ...]   group log lines into patterns
   quell noise [flags] [file ...]      find log lines worth removing, and the code that writes them
+  quell fix [flags] [file ...]        change the code that writes noisy lines (diff, branch or PR)
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
@@ -43,10 +45,12 @@ Examples:
   quell watch logs/app.log            follow a file; Ctrl-C to stop
   quell patterns --db                 show what watch has saved
   quell noise --repo . app.log        what to cut from the logs, with file:line
+  quell fix app.log | git apply       apply the suggested changes
+  quell fix --pr app.log              open a pull request, one commit per finding
   npm run dev 2>&1 | quell patterns   group lines from a pipe
   claude mcp add quell -- quell mcp   let Claude Code ask Quell about your logs
 
-Run "quell watch -h" or "quell patterns -h" for their flags.
+Run "quell <command> -h" for its flags.
 `
 
 func main() {
@@ -70,6 +74,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return runPatterns(args[1:], stdin, stdout, stderr)
 	case "noise", "n":
 		return runNoise(args[1:], stdin, stdout, stderr)
+	case "fix", "f":
+		return runFix(args[1:], stdin, stdout, stderr, fix.Exec)
 	case "mcp":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -177,6 +183,32 @@ func loadSaved(path string) ([]patterns.Pattern, error) {
 	return st.Patterns(context.Background())
 }
 
+// loadPatterns groups the named log files (stdin when none), or loads
+// what quell watch saved when db is set.
+func loadPatterns(db bool, dbPath string, files []string, stdin io.Reader) ([]*patterns.Pattern, error) {
+	if db {
+		saved, err := loadSaved(dbPath)
+		if err != nil {
+			return nil, err
+		}
+		ps := make([]*patterns.Pattern, len(saved))
+		for i := range saved {
+			ps[i] = &saved[i]
+		}
+		return ps, nil
+	}
+	a := patterns.New(drain.DefaultConfig())
+	if len(files) == 0 {
+		files = []string{"-"}
+	}
+	for _, name := range files {
+		if err := readInto(a, name, stdin); err != nil {
+			return nil, err
+		}
+	}
+	return a.Patterns(), nil
+}
+
 func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("noise", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -197,33 +229,14 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	var ps []*patterns.Pattern
-	if *db {
-		saved, err := loadSaved(*dbPath)
-		if err != nil {
-			return err
-		}
-		for i := range saved {
-			ps = append(ps, &saved[i])
-		}
-	} else {
-		a := patterns.New(drain.DefaultConfig())
-		files := fs.Args()
-		if len(files) == 0 {
-			files = []string{"-"}
-		}
-		for _, name := range files {
-			if err := readInto(a, name, stdin); err != nil {
-				return err
-			}
-		}
-		ps = a.Patterns()
+	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin)
+	if err != nil {
+		return err
 	}
 	rep := noise.Analyze(ps, noise.Options{})
 
 	var ix *codemap.Index
 	if *repo != "" {
-		var err error
 		if ix, err = codemap.Build(*repo); err != nil {
 			return fmt.Errorf("reading %s: %w", *repo, err)
 		}
@@ -301,6 +314,7 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if hidden := len(rep.Findings) - len(shown); hidden > 0 {
 		fmt.Fprintf(stdout, "\n%d more findings not shown (use -n 0 to show all)\n", hidden)
 	}
+	fmt.Fprintln(stdout, "\nTo change the code: quell fix --repo <source folder> (same log files); add --pr to open a pull request.")
 	return nil
 }
 
