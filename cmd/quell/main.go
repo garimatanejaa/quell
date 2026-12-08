@@ -3,17 +3,23 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
 	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/store"
+	"github.com/garimatanejaa/quell/internal/watch"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
@@ -22,15 +28,17 @@ var version = "dev"
 const usage = `Quell turns noisy logs into a short list of patterns.
 
 Usage:
+  quell watch [flags] file ...        follow log files and save their patterns
   quell patterns [flags] [file ...]   group log lines into patterns
   quell version                       print the version
   quell help                          show this help
 
-With no file, or with "-", quell reads standard input:
-  npm run dev 2>&1 | quell patterns
-  docker logs api 2>&1 | quell patterns --errors
+Examples:
+  quell watch logs/app.log            follow a file; Ctrl-C to stop
+  quell patterns --db                 show what watch has saved
+  npm run dev 2>&1 | quell patterns   group lines from a pipe
 
-Run "quell patterns -h" for its flags.
+Run "quell watch -h" or "quell patterns -h" for their flags.
 `
 
 func main() {
@@ -46,6 +54,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return errors.New("no command given")
 	}
 	switch args[0] {
+	case "watch", "w":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runWatch(ctx, args[1:], stdout, stderr)
 	case "patterns", "p":
 		return runPatterns(args[1:], stdin, stdout, stderr)
 	case "version", "--version", "-v":
@@ -69,6 +81,8 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 	asJSON := fs.Bool("json", false, "print JSON instead of a table")
 	samples := fs.Bool("samples", false, "show one example line under each pattern")
 	sim := fs.Float64("sim", drain.DefaultConfig().SimThreshold, "similarity (0-1) a line needs to join a pattern")
+	db := fs.Bool("db", false, "show the patterns saved by quell watch instead of reading logs")
+	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell patterns [flags] [file ...]")
 		fs.PrintDefaults()
@@ -80,21 +94,36 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 		return err
 	}
 
-	cfg := drain.DefaultConfig()
-	cfg.SimThreshold = *sim
-	a := patterns.New(cfg)
-
-	files := fs.Args()
-	if len(files) == 0 {
-		files = []string{"-"}
-	}
-	for _, name := range files {
-		if err := readInto(a, name, stdin); err != nil {
+	var all []*patterns.Pattern
+	lines := 0
+	if *db {
+		if fs.NArg() > 0 {
+			return errors.New("--db reads saved patterns; leave out the file names")
+		}
+		saved, err := loadSaved(*dbPath)
+		if err != nil {
 			return err
 		}
+		for i := range saved {
+			all = append(all, &saved[i])
+			lines += saved[i].Count
+		}
+	} else {
+		cfg := drain.DefaultConfig()
+		cfg.SimThreshold = *sim
+		a := patterns.New(cfg)
+		files := fs.Args()
+		if len(files) == 0 {
+			files = []string{"-"}
+		}
+		for _, name := range files {
+			if err := readInto(a, name, stdin); err != nil {
+				return err
+			}
+		}
+		all, lines = a.Patterns(), a.Total()
 	}
 
-	all := a.Patterns()
 	shown := make([]*patterns.Pattern, 0, len(all))
 	for _, p := range all {
 		if p.Count < *minCount || (*errorsOnly && !p.IsError) {
@@ -115,10 +144,78 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 			Lines    int                 `json:"lines"`
 			Patterns int                 `json:"patterns"`
 			Shown    []*patterns.Pattern `json:"shown"`
-		}{a.Total(), len(all), shown})
+		}{lines, len(all), shown})
 	}
-	printTable(stdout, a.Total(), len(all), shown, cut, *samples)
+	printTable(stdout, lines, len(all), shown, cut, *samples)
 	return nil
+}
+
+func loadSaved(path string) ([]patterns.Pattern, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("no saved patterns at %s (run quell watch first)", path)
+	}
+	st, err := store.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	return st.Patterns(context.Background())
+}
+
+func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("watch", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbPath := fs.String("db-path", store.DefaultPath, "where to save patterns")
+	fromEnd := fs.Bool("from-end", false, "skip what is already in a file the first time it is watched")
+	keepDays := fs.Int("keep-days", 7, "how many days to keep raw log lines (patterns are kept forever)")
+	quiet := fs.Bool("q", false, "don't print new patterns as they appear")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: quell watch [flags] file ...")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if fs.NArg() == 0 {
+		fs.Usage()
+		return errors.New("give at least one log file to watch")
+	}
+
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	var out io.Writer = stdout
+	if *quiet {
+		out = nil
+	}
+	fmt.Fprintf(stdout, "quell: saving to %s (Ctrl-C to stop)\n", *dbPath)
+	res, err := watch.Run(ctx, watch.Options{
+		Paths:   fs.Args(),
+		Store:   st,
+		Out:     out,
+		FromEnd: *fromEnd,
+		Keep:    time.Duration(*keepDays) * 24 * time.Hour,
+	})
+	if res != nil {
+		all := res.Analyzer.Patterns()
+		total := 0
+		for _, p := range all {
+			total += p.Count
+		}
+		fmt.Fprintf(stdout, "\nstopped after reading %s new records. Top patterns so far:\n\n", commas(res.Read))
+		shown, cut := all, 0
+		if len(shown) > 10 {
+			shown, cut = shown[:10], len(shown)-10
+		}
+		printTable(stdout, total, len(all), shown, cut, false)
+	}
+	return err
 }
 
 func readInto(a *patterns.Analyzer, name string, stdin io.Reader) error {

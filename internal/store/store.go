@@ -1,0 +1,253 @@
+// Package store saves patterns, recent raw lines and read positions in a
+// single SQLite file, so Quell keeps its counts across restarts and other
+// commands (the MCP server, the web page) can read them.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/garimatanejaa/quell/internal/patterns"
+)
+
+// DefaultPath is where Quell keeps its database, relative to the
+// directory it runs in.
+const DefaultPath = ".quell/quell.db"
+
+const schema = `
+CREATE TABLE IF NOT EXISTS patterns (
+	id          INTEGER PRIMARY KEY,
+	template    TEXT    NOT NULL,
+	count       INTEGER NOT NULL,
+	level       TEXT    NOT NULL DEFAULT '',
+	levels      TEXT    NOT NULL DEFAULT '{}',
+	is_error    INTEGER NOT NULL DEFAULT 0,
+	first_seen  TEXT    NOT NULL,
+	last_seen   TEXT    NOT NULL,
+	source      TEXT    NOT NULL DEFAULT '',
+	first_line  INTEGER NOT NULL DEFAULT 0,
+	sample      TEXT    NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS lines (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	pattern_id  INTEGER NOT NULL,
+	seen        TEXT    NOT NULL,
+	source      TEXT    NOT NULL,
+	line        INTEGER NOT NULL,
+	raw         TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lines_pattern ON lines (pattern_id, seen);
+CREATE INDEX IF NOT EXISTS lines_seen ON lines (seen);
+CREATE TABLE IF NOT EXISTS sources (
+	path        TEXT PRIMARY KEY,
+	byte_offset INTEGER NOT NULL,
+	line        INTEGER NOT NULL DEFAULT 0,
+	updated     TEXT NOT NULL
+);
+`
+
+// Store is an open Quell database.
+type Store struct {
+	db *sql.DB
+}
+
+// Open opens (or creates) the database at path, creating its directory.
+func Open(path string) (*Store, error) {
+	if dir := filepath.Dir(path); dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+	}
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	db, err := sql.Open(driverName, dsn)
+	if err != nil {
+		return nil, err
+	}
+	// One writer at a time; SQLite serializes writes anyway.
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("setting up %s: %w", path, err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.db.Close() }
+
+const timeFormat = time.RFC3339Nano
+
+func fmtTime(t time.Time) string { return t.UTC().Format(timeFormat) }
+
+func parseTime(s string) time.Time {
+	t, _ := time.Parse(timeFormat, s)
+	return t
+}
+
+// Patterns returns every saved pattern, largest first.
+func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, template, count, level, levels, is_error,
+		first_seen, last_seen, source, first_line, sample FROM patterns ORDER BY count DESC, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []patterns.Pattern
+	for rows.Next() {
+		var p patterns.Pattern
+		var levels, first, last string
+		var isErr int
+		if err := rows.Scan(&p.ID, &p.Template, &p.Count, &p.Level, &levels, &isErr,
+			&first, &last, &p.Source, &p.First, &p.Sample); err != nil {
+			return nil, err
+		}
+		p.Levels = map[string]int{}
+		_ = json.Unmarshal([]byte(levels), &p.Levels)
+		p.IsError = isErr != 0
+		p.FirstSeen, p.LastSeen = parseTime(first), parseTime(last)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// Position is how far Quell has read a source: a byte offset and the
+// number of lines before it.
+type Position struct {
+	Offset int64
+	Line   int
+}
+
+// Positions returns the saved read position of every source.
+func (s *Store) Positions(ctx context.Context) (map[string]Position, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path, byte_offset, line FROM sources`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]Position{}
+	for rows.Next() {
+		var path string
+		var pos Position
+		if err := rows.Scan(&path, &pos.Offset, &pos.Line); err != nil {
+			return nil, err
+		}
+		out[path] = pos
+	}
+	return out, rows.Err()
+}
+
+// Line is one raw log event kept for a while, so agents and people can
+// see the real lines behind a pattern.
+type Line struct {
+	PatternID int
+	Seen      time.Time
+	Source    string
+	Line      int
+	Raw       string
+}
+
+// Batch is everything one save writes, in a single transaction.
+type Batch struct {
+	Patterns  []patterns.Pattern
+	Lines     []Line
+	Positions map[string]Position
+}
+
+// Save writes a batch: it updates patterns, adds raw lines and moves read
+// positions forward, all or nothing.
+func (s *Store) Save(ctx context.Context, b Batch) error {
+	if len(b.Patterns) == 0 && len(b.Lines) == 0 && len(b.Positions) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if len(b.Patterns) > 0 {
+		st, err := tx.PrepareContext(ctx, `INSERT INTO patterns
+			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, sample)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(id) DO UPDATE SET template = excluded.template, count = excluded.count,
+				level = excluded.level, levels = excluded.levels, is_error = excluded.is_error,
+				last_seen = excluded.last_seen`)
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		for _, p := range b.Patterns {
+			levels, _ := json.Marshal(p.Levels)
+			if _, err := st.ExecContext(ctx, p.ID, p.Template, p.Count, p.Level, string(levels), boolInt(p.IsError),
+				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Sample); err != nil {
+				return err
+			}
+		}
+	}
+
+	if len(b.Lines) > 0 {
+		st, err := tx.PrepareContext(ctx, `INSERT INTO lines (pattern_id, seen, source, line, raw) VALUES (?, ?, ?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		for _, l := range b.Lines {
+			if _, err := st.ExecContext(ctx, l.PatternID, fmtTime(l.Seen), l.Source, l.Line, l.Raw); err != nil {
+				return err
+			}
+		}
+	}
+
+	now := fmtTime(time.Now())
+	for path, pos := range b.Positions {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sources (path, byte_offset, line, updated) VALUES (?, ?, ?, ?)
+			ON CONFLICT(path) DO UPDATE SET byte_offset = excluded.byte_offset, line = excluded.line,
+				updated = excluded.updated`, path, pos.Offset, pos.Line, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Prune deletes raw lines seen before the cutoff. Patterns and their
+// counts stay.
+func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM lines WHERE seen < ?`, fmtTime(before))
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// Lines returns up to limit raw lines of a pattern, newest first.
+func (s *Store) Lines(ctx context.Context, patternID, limit int) ([]Line, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT pattern_id, seen, source, line, raw FROM lines
+		WHERE pattern_id = ? ORDER BY seen DESC, id DESC LIMIT ?`, patternID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Line
+	for rows.Next() {
+		var l Line
+		var seen string
+		if err := rows.Scan(&l.PatternID, &seen, &l.Source, &l.Line, &l.Raw); err != nil {
+			return nil, err
+		}
+		l.Seen = parseTime(seen)
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

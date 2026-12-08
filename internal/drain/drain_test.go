@@ -53,6 +53,19 @@ func TestNewPatternFlag(t *testing.T) {
 	}
 }
 
+func TestRestoreKeepsIDsAndGrouping(t *testing.T) {
+	p := New(DefaultConfig())
+	p.Restore(7, "cache miss for key <*>", 40)
+	c, isNew := p.Add("cache miss for key cart")
+	if isNew || c.ID != 7 || c.Count != 41 {
+		t.Errorf("restored pattern not reused: id %d count %d new %v", c.ID, c.Count, isNew)
+	}
+	c, isNew = p.Add("server started")
+	if !isNew || c.ID != 8 {
+		t.Errorf("new pattern id %d, want 8", c.ID)
+	}
+}
+
 func TestMaxChildrenBoundsTree(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MaxChildren = 5

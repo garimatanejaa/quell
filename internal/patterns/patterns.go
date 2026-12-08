@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
@@ -22,8 +23,14 @@ type Pattern struct {
 	IsError  bool           `json:"is_error"`
 	First    int            `json:"first_line"`
 	Last     int            `json:"last_line"`
-	Sample   string         `json:"sample"`
-	cluster  *drain.Cluster
+	// FirstSeen and LastSeen are when Quell read the first and latest
+	// line of this pattern.
+	FirstSeen time.Time `json:"first_seen"`
+	LastSeen  time.Time `json:"last_seen"`
+	// Source is where the first line came from, such as a file path.
+	Source  string `json:"source,omitempty"`
+	Sample  string `json:"sample"`
+	cluster *drain.Cluster
 }
 
 // Analyzer collects patterns from records.
@@ -31,32 +38,75 @@ type Analyzer struct {
 	parser *drain.Parser
 	byID   map[int]*Pattern
 	total  int
+	// Now returns the current time; tests replace it.
+	Now func() time.Time
 }
 
 // New returns an empty Analyzer.
 func New(cfg drain.Config) *Analyzer {
-	return &Analyzer{parser: drain.New(cfg), byID: map[int]*Pattern{}}
+	return &Analyzer{parser: drain.New(cfg), byID: map[int]*Pattern{}, Now: time.Now}
+}
+
+// Restore puts back a pattern saved earlier, before any new lines are
+// added, so counts and IDs carry on across restarts.
+func (a *Analyzer) Restore(p Pattern) {
+	c := a.parser.Restore(p.ID, p.Template, p.Count)
+	cp := p
+	if cp.Levels == nil {
+		cp.Levels = map[string]int{}
+	}
+	cp.cluster = c
+	a.byID[p.ID] = &cp
 }
 
 var errorWords = regexp.MustCompile(`(?i)\b(error|exception|panic|fatal|failed|failure|traceback|unhandled)\b`)
 
 // Add records one log event.
-func (a *Analyzer) Add(r ingest.Record) {
+func (a *Analyzer) Add(r ingest.Record) { a.Observe(r) }
+
+// Observe records one log event and returns its pattern. The second
+// result is true when the event started a new pattern.
+func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	a.total++
+	now := a.Now()
 	c, _ := a.parser.Add(stripPrefix(mask.Line(r.Message)))
 	p, ok := a.byID[c.ID]
 	if !ok {
-		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, Sample: mask.Secrets(r.Raw), cluster: c}
+		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, FirstSeen: now,
+			Source: r.Source, Sample: mask.Secrets(r.Raw), cluster: c}
 		a.byID[c.ID] = p
 	}
 	p.Count = c.Count
 	p.Last = r.Line
+	p.LastSeen = now
 	if r.Level != "" {
 		p.Levels[r.Level]++
 	}
 	if r.Level == "ERROR" || r.Level == "FATAL" || (r.Level == "" && errorWords.MatchString(r.Message)) {
 		p.IsError = true
 	}
+	if !ok {
+		p.sync()
+	}
+	return p, !ok
+}
+
+// sync fills in the fields worked out from the counts.
+func (p *Pattern) sync() {
+	p.Template = p.cluster.Template()
+	p.Level = mostCommon(p.Levels)
+}
+
+// Snapshot returns an up-to-date copy of p, safe to keep or save.
+func (a *Analyzer) Snapshot(p *Pattern) Pattern {
+	p.sync()
+	cp := *p
+	cp.Levels = make(map[string]int, len(p.Levels))
+	for k, v := range p.Levels {
+		cp.Levels[k] = v
+	}
+	cp.cluster = nil
+	return cp
 }
 
 // Total is the number of records added.
@@ -67,8 +117,7 @@ func (a *Analyzer) Total() int { return a.total }
 func (a *Analyzer) Patterns() []*Pattern {
 	out := make([]*Pattern, 0, len(a.byID))
 	for _, p := range a.byID {
-		p.Template = p.cluster.Template()
-		p.Level = mostCommon(p.Levels)
+		p.sync()
 		out = append(out, p)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
