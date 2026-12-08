@@ -9,6 +9,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Record is one log event.
@@ -25,6 +26,10 @@ type Record struct {
 	// Source is where the event came from, such as a file path. Read
 	// leaves it empty; callers that read several sources set it.
 	Source string
+	// Time is when the event happened, read from the line itself (a
+	// timestamp at the start, or a JSON field such as time or ts). It is
+	// the zero Time when the line has none.
+	Time time.Time
 }
 
 // MaxLineBytes is the longest single line Quell reads; longer lines are cut.
@@ -172,10 +177,10 @@ func parse(line string) Record {
 			if lvl == "" {
 				lvl = detectLevel(msg)
 			}
-			return Record{Message: msg, Level: lvl}
+			return Record{Message: msg, Level: lvl, Time: jsonTime(obj)}
 		}
 	}
-	return Record{Message: line, Level: detectLevel(line)}
+	return Record{Message: line, Level: detectLevel(line), Time: findTime(line)}
 }
 
 func firstString(obj map[string]any, keys []string) string {

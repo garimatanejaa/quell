@@ -270,11 +270,12 @@ func (w *watcher) record(s *source, r ingest.Record) {
 		s.committed = s.pushStart
 	}
 	r.Source = s.path
+	seen := w.a.When(r)
 	p, isNew := w.a.Observe(r)
 	w.read++
 	s.read++
 	w.dirty[p.ID] = p
-	w.pending = append(w.pending, store.Line{PatternID: p.ID, Seen: p.LastSeen, Source: s.path, Line: r.Line, Raw: mask.Secrets(r.Raw)})
+	w.pending = append(w.pending, store.Line{PatternID: p.ID, Seen: seen, Source: s.path, Line: r.Line, Raw: mask.Secrets(r.Raw)})
 	if isNew && s.caughtUp && w.opt.Out != nil {
 		marker := " "
 		if p.IsError {
