@@ -25,17 +25,26 @@ quell: 1,804 lines → 10 patterns (180× smaller)
 
 Early development. Working today:
 
-- `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines, masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
+- `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines (including Kubernetes and Spring/logback formats), masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
-
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123".
-
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one.
 
-Planned for v0.1:
+## Roadmap
 
-- fix PRs, opened through the GitHub CLI, that remove or quiet those lines
-- a local web page with the same views
+Next, in order:
+
+1. **Fix PRs (`quell fix`).** Turn `quell noise` findings into code changes: delete a duplicate log statement, lower a per-item loop line to DEBUG, and (with `--demote`) lower high-volume lines. Fields that never change are listed for review. It prints the diff by default; `--branch` makes a git branch and `--pr` opens a pull request through the GitHub CLI, one commit per finding. Java/SLF4J first, then Python, Go, JavaScript and Rust.
+2. **Across microservices.**
+   - A service name on every line (from fields like `deployment_name` or Kubernetes labels), with patterns kept per service.
+   - A `quell_trace` MCP tool that returns every line of one `trace_id` from all services, in time order, so an agent can follow a failing request end to end.
+   - Noise per service, and the same event logged by both caller and callee.
+   - Reading S3 and CloudWatch exports directly: `.gz` files and folders of them.
+   - Grouping on all CPU cores, and caps on raw lines kept per service.
+3. **Code from an indexed code MCP server.** `--repo` searches a local checkout, which can drift from what's deployed. First, agents combine Quell's MCP tools with a code-index MCP server (plus a new `quell_noise` tool). Then Quell queries the code index itself, so `quell noise` points at production code without a checkout. Fix PRs still edit a local checkout.
+4. **Prove it.** A head-to-head test (a planted bug, a coding agent with raw logs versus with Quell: tokens, steps, right cause), a run on an hour of logs from several services, and releases with prebuilt binaries and Homebrew.
+
+Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
 
 ## Install
 
