@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS patterns (
 	last_seen   TEXT    NOT NULL,
 	source      TEXT    NOT NULL DEFAULT '',
 	first_line  INTEGER NOT NULL DEFAULT 0,
+	last_line   INTEGER NOT NULL DEFAULT 0,
 	sample      TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS lines (
@@ -74,7 +75,35 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("setting up %s: %w", path, err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("upgrading %s: %w", path, err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate adds columns that databases from older Quell versions lack.
+func migrate(db *sql.DB) error {
+	rows, err := db.Query(`SELECT name FROM pragma_table_info('patterns')`)
+	if err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return err
+		}
+		have[name] = true
+	}
+	rows.Close()
+	if !have["last_line"] {
+		if _, err := db.Exec(`ALTER TABLE patterns ADD COLUMN last_line INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close closes the database.
@@ -92,7 +121,7 @@ func parseTime(s string) time.Time {
 // Patterns returns every saved pattern, largest first.
 func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, template, count, level, levels, is_error,
-		first_seen, last_seen, source, first_line, sample FROM patterns ORDER BY count DESC, id`)
+		first_seen, last_seen, source, first_line, last_line, sample FROM patterns ORDER BY count DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +132,7 @@ func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 		var levels, first, last string
 		var isErr int
 		if err := rows.Scan(&p.ID, &p.Template, &p.Count, &p.Level, &levels, &isErr,
-			&first, &last, &p.Source, &p.First, &p.Sample); err != nil {
+			&first, &last, &p.Source, &p.First, &p.Last, &p.Sample); err != nil {
 			return nil, err
 		}
 		p.Levels = map[string]int{}
@@ -172,11 +201,11 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 
 	if len(b.Patterns) > 0 {
 		st, err := tx.PrepareContext(ctx, `INSERT INTO patterns
-			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, sample)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, last_line, sample)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET template = excluded.template, count = excluded.count,
 				level = excluded.level, levels = excluded.levels, is_error = excluded.is_error,
-				last_seen = excluded.last_seen`)
+				last_seen = excluded.last_seen, last_line = excluded.last_line`)
 		if err != nil {
 			return err
 		}
@@ -184,7 +213,7 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 		for _, p := range b.Patterns {
 			levels, _ := json.Marshal(p.Levels)
 			if _, err := st.ExecContext(ctx, p.ID, p.Template, p.Count, p.Level, string(levels), boolInt(p.IsError),
-				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Sample); err != nil {
+				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Last, p.Sample); err != nil {
 				return err
 			}
 		}
@@ -228,6 +257,36 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 func (s *Store) Lines(ctx context.Context, patternID, limit int) ([]Line, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT pattern_id, seen, source, line, raw FROM lines
 		WHERE pattern_id = ? ORDER BY seen DESC, id DESC LIMIT ?`, patternID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Line
+	for rows.Next() {
+		var l Line
+		var seen string
+		if err := rows.Scan(&l.PatternID, &seen, &l.Source, &l.Line, &l.Raw); err != nil {
+			return nil, err
+		}
+		l.Seen = parseTime(seen)
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// SearchLines returns up to limit raw lines containing text (case
+// insensitive), newest first. Lines of the patterns in skip are left out,
+// so noisy patterns don't crowd the results.
+func (s *Store) SearchLines(ctx context.Context, text string, skip []int, limit int) ([]Line, error) {
+	q := `SELECT pattern_id, seen, source, line, raw FROM lines WHERE instr(lower(raw), lower(?)) > 0`
+	args := []any{text}
+	for _, id := range skip {
+		q += ` AND pattern_id != ?`
+		args = append(args, id)
+	}
+	q += ` ORDER BY seen DESC, id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

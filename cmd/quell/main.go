@@ -17,7 +17,9 @@ import (
 
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
+	"github.com/garimatanejaa/quell/internal/mcpserver"
 	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/query"
 	"github.com/garimatanejaa/quell/internal/store"
 	"github.com/garimatanejaa/quell/internal/watch"
 )
@@ -30,6 +32,7 @@ const usage = `Quell turns noisy logs into a short list of patterns.
 Usage:
   quell watch [flags] file ...        follow log files and save their patterns
   quell patterns [flags] [file ...]   group log lines into patterns
+  quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
 
@@ -37,6 +40,7 @@ Examples:
   quell watch logs/app.log            follow a file; Ctrl-C to stop
   quell patterns --db                 show what watch has saved
   npm run dev 2>&1 | quell patterns   group lines from a pipe
+  claude mcp add quell -- quell mcp   let Claude Code ask Quell about your logs
 
 Run "quell watch -h" or "quell patterns -h" for their flags.
 `
@@ -60,6 +64,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return runWatch(ctx, args[1:], stdout, stderr)
 	case "patterns", "p":
 		return runPatterns(args[1:], stdin, stdout, stderr)
+	case "mcp":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runMCP(ctx, args[1:], stderr)
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdout, "quell", version)
 		return nil
@@ -160,6 +168,32 @@ func loadSaved(path string) ([]patterns.Pattern, error) {
 	}
 	defer st.Close()
 	return st.Patterns(context.Background())
+}
+
+// runMCP serves the MCP tools over stdin and stdout. Stdout belongs to the
+// protocol, so everything else goes to stderr.
+func runMCP(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbPath := fs.String("db-path", store.DefaultPath, "the database quell watch saves to")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: quell mcp [flags]")
+		fmt.Fprintln(stderr, "Serves Quell's saved patterns to coding agents over MCP (stdio).")
+		fmt.Fprintln(stderr, "Add it to Claude Code with: claude mcp add quell -- quell mcp")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	return mcpserver.Serve(ctx, query.New(st), version)
 }
 
 func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) error {

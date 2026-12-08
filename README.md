@@ -28,9 +28,10 @@ Early development. Working today:
 - `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines, masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 
+- `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123".
+
 Planned for v0.1:
 
-- an MCP server, so Claude Code and Codex can ask "what errors started after the deploy?"
 - a noise report that traces each noisy pattern to the line of code that writes it
 - fix PRs, opened through the GitHub CLI, that remove or quiet those lines
 - a local web page with the same views
@@ -67,6 +68,27 @@ docker logs api 2>&1 | quell patterns     # any container's logs
 A `!` in the first column marks patterns that look like errors.
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it); patterns and their counts are kept until you delete `.quell/`.
+
+## Use it from Claude Code
+
+Install Quell, then add it as an MCP server from your project's folder:
+
+```sh
+go install github.com/garimatanejaa/quell/cmd/quell@latest
+claude mcp add quell -- "$(go env GOPATH)/bin/quell" mcp
+```
+
+Keep `quell watch` running on your logs. Claude Code then gets these read-only tools:
+
+| Tool | What it answers |
+| --- | --- |
+| `quell_overview` | Every error pattern, then the largest patterns, with counts |
+| `quell_errors` | Error patterns with an example and stack trace, optionally since a time |
+| `quell_new_patterns` | Patterns that first appeared since a time, such as a deploy |
+| `quell_pattern_lines` | The latest raw lines behind one pattern |
+| `quell_search` | Raw lines containing some text, such as a request ID |
+
+Answers are short plain text, so the agent spends tokens on the problem, not on log noise.
 
 ## Your secrets stay out
 
