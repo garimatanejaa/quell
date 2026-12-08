@@ -27,7 +27,7 @@ func TestSaveAndLoad(t *testing.T) {
 
 	p := patterns.Pattern{ID: 3, Template: "payment failed for order <num>", Count: 2, Level: "ERROR",
 		Levels: map[string]int{"ERROR": 2}, IsError: true, FirstSeen: t0, LastSeen: t0.Add(time.Minute),
-		Source: "app.log", First: 12, Last: 40, Sample: "ERROR payment failed for order 7",
+		Source: "app.log", Logger: "app.Pay", First: 12, Last: 40, Sample: "ERROR payment failed for order 7",
 		Slots: []patterns.Slot{{Index: 0, Name: "order", Kind: "num", Values: map[string]int{"7": 2}, Seen: 2}}}
 	err := s.Save(ctx, Batch{
 		Patterns:  []patterns.Pattern{p},
@@ -60,7 +60,7 @@ func TestSaveAndLoad(t *testing.T) {
 	got := ps[0]
 	if got.Count != 5 || !got.IsError || got.Levels["ERROR"] != 2 || !got.FirstSeen.Equal(t0) ||
 		!got.LastSeen.Equal(t0.Add(time.Hour)) || got.Sample != "ERROR payment failed for order 7" || got.First != 12 || got.Last != 40 ||
-		len(got.Slots) != 1 || got.Slots[0].Values["7"] != 2 {
+		len(got.Slots) != 1 || got.Slots[0].Values["7"] != 2 || got.Logger != "app.Pay" {
 		t.Errorf("loaded pattern = %+v", got)
 	}
 

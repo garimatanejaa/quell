@@ -81,7 +81,7 @@ func TestBreakdownSkipsPrefixAndNames(t *testing.T) {
 	if len(p.Slots) != 2 || p.Slots[0].Name != "took" || p.Slots[1].Name != "id" {
 		t.Fatalf("slots = %+v", p.Slots)
 	}
-	if b := p.Breakdown(); len(b) != 2 || b[1] != "id: 7 (2×)" {
+	if b := p.Breakdown(); len(b) != 2 || b[0] != "id: 7 (2×)" {
 		t.Errorf("breakdown = %q", b)
 	}
 }

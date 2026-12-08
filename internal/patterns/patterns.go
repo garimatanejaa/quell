@@ -30,6 +30,9 @@ type Pattern struct {
 	LastSeen  time.Time `json:"last_seen"`
 	// Source is where the first line came from, such as a file path.
 	Source string `json:"source,omitempty"`
+	// Logger is the logger that wrote the first line, when the log format
+	// names one (such as a Java class). It points at the code.
+	Logger string `json:"logger,omitempty"`
 	Sample string `json:"sample"`
 	// Slots count the values behind the pattern's placeholders.
 	Slots   []Slot `json:"slots,omitempty"`
@@ -88,7 +91,7 @@ func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	p, ok := a.byID[c.ID]
 	if !ok {
 		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, FirstSeen: now,
-			Source: r.Source, Sample: mask.Secrets(r.Raw), cluster: c}
+			Source: r.Source, Logger: r.Logger, Sample: mask.Secrets(r.Raw), cluster: c}
 		a.byID[c.ID] = p
 	}
 	p.Count = c.Count

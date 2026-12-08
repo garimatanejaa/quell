@@ -18,6 +18,7 @@ func TestLine(t *testing.T) {
 		{"[10:15:30] tick 7", "[<time>] tick <num>"},
 		{"at 2026-12-08T10:15:30+05:30 done", "at <time> done"},
 		{"took 1:02 min", "took <num>:<num> min"},
+		{"date=2026-12-07, startTime=2026-12-07T06:00", "date=<date>, startTime=<time>"},
 		{"we added a decade of data", "we added a decade of data"},
 	}
 	for _, c := range cases {

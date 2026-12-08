@@ -18,7 +18,7 @@ type Value struct {
 }
 
 // Placeholders Line can produce, by kind.
-var kinds = []string{"num", "hex", "uuid", "ip", "email", "time", "secret", "card"}
+var kinds = []string{"num", "hex", "uuid", "ip", "email", "time", "date", "secret", "card"}
 
 // Anchored patterns that match a value of each kind at the start of the
 // remaining original text.
@@ -26,7 +26,10 @@ var valueAt = map[string]*regexp.Regexp{
 	"uuid":  regexp.MustCompile(`^(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
 	"ip":    regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?`),
 	"email": regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`),
+	"date":  regexp.MustCompile(`^\d{4}-\d{2}-\d{2}`),
 }
+
+var minuteTimeRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}`)
 
 // numLen and hexLen measure the two commonest kinds without a regex.
 func numLen(s string) int {
@@ -114,7 +117,10 @@ func valueLen(kind, rest, maskedAfter string) int {
 	case "hex":
 		return hexLen(rest)
 	case "time":
-		return timeLen(rest)
+		if n := timeLen(rest); n > 0 {
+			return n
+		}
+		return len(minuteTimeRe.FindString(rest))
 	case "secret", "card":
 		// Any shape: up to the text that follows the placeholder.
 		return untilNext(rest, maskedAfter)

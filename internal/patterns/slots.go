@@ -32,7 +32,7 @@ const MaxSlotValues = 50
 
 // tracked are the kinds worth breaking down. Times always differ, and
 // secrets are never kept.
-var tracked = map[string]bool{"num": true, "hex": true, "uuid": true, "ip": true, "email": true}
+var tracked = map[string]bool{"num": true, "hex": true, "uuid": true, "ip": true, "email": true, "date": true}
 
 func (s *Slot) add(v string) {
 	s.Seen++
@@ -111,19 +111,27 @@ func isNameChar(c byte) bool {
 	return c == '_' || c == '-' || c == '.' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
 }
 
+// MaxBreakdownLines caps how many slots Breakdown describes, so a pattern
+// with many fields stays short.
+const MaxBreakdownLines = 3
+
 // Breakdown describes the slots worth showing, one line each, such as
-// "user: 42 (300×), 17 (12×)". A slot is worth showing when a few values
-// cover most of what was seen; when every value differs it says so
-// briefly. Patterns seen fewer than 2 times have nothing to break down.
+// "user: 42 (300×), 17 (12×)", most concentrated first, at most
+// MaxBreakdownLines of them. Slots where no value stands out come last.
+// Patterns seen fewer than 2 times have nothing to break down.
 func (p *Pattern) Breakdown() []string {
-	var out []string
+	type vc struct {
+		v string
+		n int
+	}
+	type line struct {
+		text  string
+		share float64
+	}
+	var lines []line
 	for _, s := range p.Slots {
 		if s.Seen < 2 {
 			continue
-		}
-		type vc struct {
-			v string
-			n int
 		}
 		var top []vc
 		for v, n := range s.Values {
@@ -135,13 +143,14 @@ func (p *Pattern) Breakdown() []string {
 			}
 			return top[i].v < top[j].v
 		})
-		if top[0].n == 1 {
-			out = append(out, fmt.Sprintf("%s: all different (%s values)", s.Name, distinct(s)))
+		share := float64(top[0].n) / float64(s.Seen)
+		switch {
+		case top[0].n == 1:
+			lines = append(lines, line{fmt.Sprintf("%s: all different (%s values)", s.Name, distinct(s)), 0})
 			continue
-		}
-		if top[0].n*5 < s.Seen {
+		case share < 0.2:
 			// No value stands out, so listing the top few would mislead.
-			out = append(out, fmt.Sprintf("%s: spread over %s values, none above 20%%", s.Name, distinct(s)))
+			lines = append(lines, line{fmt.Sprintf("%s: spread over %s values, none above 20%%", s.Name, distinct(s)), 0})
 			continue
 		}
 		var parts []string
@@ -153,11 +162,19 @@ func (p *Pattern) Breakdown() []string {
 			parts = append(parts, fmt.Sprintf("%s (%d×)", t.v, t.n))
 			shown += t.n
 		}
-		line := s.Name + ": " + strings.Join(parts, ", ")
+		text := s.Name + ": " + strings.Join(parts, ", ")
 		if rest := s.Seen - shown; rest > 0 {
-			line += fmt.Sprintf(", %d× other", rest)
+			text += fmt.Sprintf(", %d× other", rest)
 		}
-		out = append(out, line)
+		lines = append(lines, line{text, share})
+	}
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].share > lines[j].share })
+	if len(lines) > MaxBreakdownLines {
+		lines = lines[:MaxBreakdownLines]
+	}
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.text
 	}
 	return out
 }
