@@ -3,6 +3,7 @@ package patterns
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
@@ -44,5 +45,23 @@ func TestAnalyzer(t *testing.T) {
 		if !p.IsError {
 			t.Errorf("%q should be flagged as an error", p.Template)
 		}
+	}
+}
+
+func TestObserveUsesLineTime(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	a := New(drain.Config{})
+	a.Now = func() time.Time { return now }
+	t1 := time.Date(2026, 12, 8, 10, 0, 3, 0, time.UTC)
+	t2 := t1.Add(time.Hour)
+	// Lines may arrive out of order; the span stays right.
+	a.Observe(ingest.Record{Message: "ERROR boom", Level: "ERROR", Line: 1, Time: t2})
+	p, _ := a.Observe(ingest.Record{Message: "ERROR boom", Level: "ERROR", Line: 2, Time: t1})
+	if !p.FirstSeen.Equal(t1) || !p.LastSeen.Equal(t2) {
+		t.Errorf("span = %v..%v, want %v..%v", p.FirstSeen, p.LastSeen, t1, t2)
+	}
+	q, _ := a.Observe(ingest.Record{Message: "other thing happened", Line: 3})
+	if !q.FirstSeen.Equal(now) {
+		t.Errorf("no timestamp: FirstSeen = %v, want read time %v", q.FirstSeen, now)
 	}
 }

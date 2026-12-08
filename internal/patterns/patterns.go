@@ -23,8 +23,9 @@ type Pattern struct {
 	IsError  bool           `json:"is_error"`
 	First    int            `json:"first_line"`
 	Last     int            `json:"last_line"`
-	// FirstSeen and LastSeen are when Quell read the first and latest
-	// line of this pattern.
+	// FirstSeen and LastSeen are when the earliest and latest line of this
+	// pattern happened: the time written in the line, or when Quell read
+	// it if the line has none.
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
 	// Source is where the first line came from, such as a file path.
@@ -61,6 +62,15 @@ func (a *Analyzer) Restore(p Pattern) {
 
 var errorWords = regexp.MustCompile(`(?i)\b(error|exception|panic|fatal|failed|failure|traceback|unhandled)\b`)
 
+// When is the time Observe gives r: the time in the line, or the current
+// time when the line has none.
+func (a *Analyzer) When(r ingest.Record) time.Time {
+	if !r.Time.IsZero() {
+		return r.Time
+	}
+	return a.Now()
+}
+
 // Add records one log event.
 func (a *Analyzer) Add(r ingest.Record) { a.Observe(r) }
 
@@ -68,7 +78,7 @@ func (a *Analyzer) Add(r ingest.Record) { a.Observe(r) }
 // result is true when the event started a new pattern.
 func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	a.total++
-	now := a.Now()
+	now := a.When(r)
 	c, _ := a.parser.Add(stripPrefix(mask.Line(r.Message)))
 	p, ok := a.byID[c.ID]
 	if !ok {
@@ -78,7 +88,12 @@ func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	}
 	p.Count = c.Count
 	p.Last = r.Line
-	p.LastSeen = now
+	if now.After(p.LastSeen) {
+		p.LastSeen = now
+	}
+	if now.Before(p.FirstSeen) {
+		p.FirstSeen = now
+	}
 	if r.Level != "" {
 		p.Levels[r.Level]++
 	}
