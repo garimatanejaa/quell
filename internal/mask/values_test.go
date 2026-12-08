@@ -25,6 +25,7 @@ func TestValues(t *testing.T) {
 		{"request 550e8400-e29b-41d4-a716-446655440000 commit 9fceb02d0ae5 ptr 0xdeadbeef",
 			[]string{"uuid=550e8400-e29b-41d4-a716-446655440000", "hex=9fceb02d0ae5", "hex=0xdeadbeef"}},
 		{"calling stripe with token=sk_live_abcdefghijklmnop1234 for user 5", []string{"secret=", "num=5"}},
+		{"slots for date=2026-12-07 from 2026-12-07T06:00", []string{"date=2026-12-07", "time=2026-12-07T06:00"}},
 		{"no values here", nil},
 	}
 	for _, c := range cases {

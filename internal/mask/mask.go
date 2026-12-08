@@ -87,6 +87,10 @@ var valueRules = []rule{
 	{regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`), "<uuid>", atLeast('-', 4), nil},
 	{regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`), "<ip>", atLeast('.', 3), nil},
 	{regexp.MustCompile(`\b0x[0-9a-fA-F]+\b`), "<hex>", has("0x"), nil},
+	// Dates and minute-precision times that maskTimes leaves (it needs
+	// seconds): 2026-12-07T06:00 and 2026-12-07.
+	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\b`), "<time>", atLeast('-', 2), nil},
+	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`), "<date>", atLeast('-', 2), nil},
 }
 
 // apply runs rules whose pre-check passes. Only secret rules need the

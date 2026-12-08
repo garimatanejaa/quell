@@ -14,10 +14,15 @@ import (
 
 // Record is one log event.
 type Record struct {
-	// Message is the text Quell groups on. For JSON lines it is the
-	// message field; otherwise the whole first line.
+	// Message is the text Quell groups on: the first line's message,
+	// without color codes, container prefix or log-format header. For
+	// JSON lines it is the message field.
 	Message string
-	// Raw is the full event as read, continuation lines included.
+	// Logger is the logger name from the line's header, such as
+	// "booking.service.SlotAdapter", when the line has one.
+	Logger string
+	// Raw is the full event, continuation lines included, without color
+	// codes. For JSON lines it holds the message fields.
 	Raw string
 	// Level is ERROR, WARN, INFO, DEBUG, TRACE, FATAL, or "" when unknown.
 	Level string
@@ -97,37 +102,38 @@ func (j *Joiner) Lines() int { return j.n }
 // Push adds the next line, without its line ending.
 func (j *Joiner) Push(line string) {
 	j.n++
-	line = strings.TrimRight(line, "\r")
+	u := unwrap(strings.TrimRight(line, "\r"))
+	text := u.text
 	if j.cur != nil {
-		blank := strings.TrimSpace(line) == ""
+		blank := strings.TrimSpace(text) == ""
 		switch {
-		case j.inGoTrace && (blank || goTraceLineRe.MatchString(line)):
+		case j.inGoTrace && (blank || goTraceLineRe.MatchString(text)):
 			if !blank {
-				j.add(line)
+				j.add(text)
 			}
 			return
-		case isContinuation(line):
-			if strings.HasPrefix(line, "Traceback (most recent call last):") {
+		case isContinuation(text):
+			if strings.HasPrefix(text, "Traceback (most recent call last):") {
 				j.inPyTrace = true
 			}
-			j.add(line)
+			j.add(text)
 			return
-		case j.inPyTrace && pythonExceptionRe.MatchString(line):
-			j.add(line)
+		case j.inPyTrace && pythonExceptionRe.MatchString(text):
+			j.add(text)
 			j.inPyTrace = false
 			return
 		}
 	}
 	j.Flush()
-	if strings.TrimSpace(line) == "" {
+	if strings.TrimSpace(text) == "" {
 		return
 	}
-	j.inPyTrace = strings.HasPrefix(line, "Traceback (most recent call last):")
-	j.inGoTrace = goTraceStartRe.MatchString(line)
-	rec := parse(line)
+	j.inPyTrace = strings.HasPrefix(text, "Traceback (most recent call last):")
+	j.inGoTrace = goTraceStartRe.MatchString(text)
+	rec := u.record()
 	rec.Line = j.n
 	j.cur = &rec
-	j.raw.WriteString(line)
+	j.raw.WriteString(text)
 }
 
 func (j *Joiner) add(line string) {
@@ -163,25 +169,63 @@ func Read(r io.Reader, fn func(Record)) error {
 	return sc.Err()
 }
 
-// parse reads one first line: a JSON object or plain text.
-func parse(line string) Record {
-	t := strings.TrimSpace(line)
-	if strings.HasPrefix(t, "{") && strings.HasSuffix(t, "}") {
+// unwrapped is one line with its wrappers taken off.
+type unwrapped struct {
+	// text is the line's text: for a JSON line its message field;
+	// without color codes or container-runtime prefix either way.
+	text string
+	// obj is the parsed JSON object, for JSON lines.
+	obj map[string]any
+	// stamp is the container runtime's timestamp, if there was one.
+	stamp string
+}
+
+func unwrap(line string) unwrapped {
+	var u unwrapped
+	text := line
+	if t := strings.TrimSpace(line); strings.HasPrefix(t, "{") && strings.HasSuffix(t, "}") {
 		var obj map[string]any
 		if err := json.Unmarshal([]byte(t), &obj); err == nil {
-			msg := firstString(obj, messageKeys)
-			if msg == "" {
-				msg = t
+			u.obj = obj
+			if text = firstString(obj, messageKeys); text == "" {
+				text = t
 			}
-			lvl := levelField(obj)
-			if lvl == "" {
-				lvl = detectLevel(msg)
-			}
-			return Record{Message: msg, Level: lvl, Time: jsonTime(obj)}
 		}
 	}
-	return Record{Message: line, Level: detectLevel(line), Time: findTime(line)}
+	u.text, u.stamp = stripCRI(stripANSI(text))
+	return u
 }
+
+// record builds the record for a line that starts an event.
+func (u unwrapped) record() Record {
+	r := Record{Message: u.text}
+	if u.obj != nil {
+		r.Level = levelField(u.obj)
+		r.Time = jsonTime(u.obj)
+		r.Logger = firstString(u.obj, loggerKeys)
+	}
+	if r.Level == "" {
+		r.Level = detectLevel(u.text)
+	}
+	if r.Time.IsZero() && u.stamp != "" {
+		r.Time = findTime(u.stamp)
+	}
+	if r.Time.IsZero() {
+		r.Time = findTime(u.text)
+	}
+	if logger, msg, ok := splitHeader(u.text); ok {
+		r.Message = msg
+		if r.Logger == "" {
+			r.Logger = logger
+		}
+	}
+	return r
+}
+
+// parse reads one line that starts an event.
+func parse(line string) Record { return unwrap(line).record() }
+
+var loggerKeys = []string{"logger", "logger_name", "loggerName", "name", "module"}
 
 func firstString(obj map[string]any, keys []string) string {
 	for _, k := range keys {
@@ -229,7 +273,7 @@ func numericLevel(n float64) string {
 }
 
 // levelScanBytes is how far into a plain-text line Quell looks for a level.
-const levelScanBytes = 160
+const levelScanBytes = 320
 
 // detectLevel finds a level word near the start of a plain-text line.
 // Upper-case words count anywhere in that span ("ERROR", "[WARN]");

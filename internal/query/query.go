@@ -253,6 +253,9 @@ func (s *Service) writePattern(b *strings.Builder, p patterns.Pattern, total int
 	if p.Source != "" {
 		where = fmt.Sprintf(", first at %s:%d", filepath.Base(p.Source), p.First)
 	}
+	if p.Logger != "" {
+		where += ", logger " + p.Logger
+	}
 	now := s.Now()
 	fmt.Fprintf(b, "  #%d %s×%s %s  %s  (last %s%s)\n", p.ID, commas(p.Count), share, level, p.Template,
 		when(p.LastSeen, now), where)

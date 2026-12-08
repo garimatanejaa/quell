@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS patterns (
 	first_line  INTEGER NOT NULL DEFAULT 0,
 	last_line   INTEGER NOT NULL DEFAULT 0,
 	sample      TEXT    NOT NULL DEFAULT '',
-	slots       TEXT    NOT NULL DEFAULT '[]'
+	slots       TEXT    NOT NULL DEFAULT '[]',
+	logger      TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS lines (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +103,7 @@ func migrate(db *sql.DB) error {
 	for _, c := range []struct{ name, def string }{
 		{"last_line", "INTEGER NOT NULL DEFAULT 0"},
 		{"slots", "TEXT NOT NULL DEFAULT '[]'"},
+		{"logger", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		if !have[c.name] {
 			if _, err := db.Exec(`ALTER TABLE patterns ADD COLUMN ` + c.name + ` ` + c.def); err != nil {
@@ -127,7 +129,7 @@ func parseTime(s string) time.Time {
 // Patterns returns every saved pattern, largest first.
 func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, template, count, level, levels, is_error,
-		first_seen, last_seen, source, first_line, last_line, sample, slots FROM patterns ORDER BY count DESC, id`)
+		first_seen, last_seen, source, first_line, last_line, sample, slots, logger FROM patterns ORDER BY count DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +140,7 @@ func (s *Store) Patterns(ctx context.Context) ([]patterns.Pattern, error) {
 		var levels, first, last, slots string
 		var isErr int
 		if err := rows.Scan(&p.ID, &p.Template, &p.Count, &p.Level, &levels, &isErr,
-			&first, &last, &p.Source, &p.First, &p.Last, &p.Sample, &slots); err != nil {
+			&first, &last, &p.Source, &p.First, &p.Last, &p.Sample, &slots, &p.Logger); err != nil {
 			return nil, err
 		}
 		p.Levels = map[string]int{}
@@ -208,8 +210,8 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 
 	if len(b.Patterns) > 0 {
 		st, err := tx.PrepareContext(ctx, `INSERT INTO patterns
-			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, last_line, sample, slots)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, template, count, level, levels, is_error, first_seen, last_seen, source, first_line, last_line, sample, slots, logger)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET template = excluded.template, count = excluded.count,
 				level = excluded.level, levels = excluded.levels, is_error = excluded.is_error,
 				last_seen = excluded.last_seen, last_line = excluded.last_line, slots = excluded.slots`)
@@ -224,7 +226,7 @@ func (s *Store) Save(ctx context.Context, b Batch) error {
 				slots, _ = json.Marshal(p.Slots)
 			}
 			if _, err := st.ExecContext(ctx, p.ID, p.Template, p.Count, p.Level, string(levels), boolInt(p.IsError),
-				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Last, p.Sample, string(slots)); err != nil {
+				fmtTime(p.FirstSeen), fmtTime(p.LastSeen), p.Source, p.First, p.Last, p.Sample, string(slots), p.Logger); err != nil {
 				return err
 			}
 		}
