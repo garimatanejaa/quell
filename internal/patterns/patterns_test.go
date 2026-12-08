@@ -1,6 +1,7 @@
 package patterns
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,65 @@ func TestAnalyzer(t *testing.T) {
 		if !p.IsError {
 			t.Errorf("%q should be flagged as an error", p.Template)
 		}
+	}
+}
+
+func TestBreakdown(t *testing.T) {
+	log := "ERROR payment failed for user 42 order 9917\n" +
+		"ERROR payment failed for user 42 order 9918\n" +
+		"ERROR payment failed for user 42 order 9920\n" +
+		"ERROR payment failed for user 17 order 9921\n" +
+		"ERROR payment failed for user 42 order 9925\n"
+	a := New(drain.DefaultConfig())
+	if err := ingest.Read(strings.NewReader(log), a.Add); err != nil {
+		t.Fatal(err)
+	}
+	ps := a.Patterns()
+	if len(ps) != 1 {
+		t.Fatalf("got %d patterns", len(ps))
+	}
+	got := strings.Join(ps[0].Breakdown(), "\n")
+	want := "user: 42 (4×), 17 (1×)\norder: all different (5 values)"
+	if got != want {
+		t.Errorf("breakdown:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestBreakdownSkipsPrefixAndNames(t *testing.T) {
+	log := "2026-12-08 10:00:00 WARN slow query took 812ms on table orders id=7\n" +
+		"2026-12-08 10:00:01 WARN slow query took 640ms on table orders id=7\n"
+	a := New(drain.DefaultConfig())
+	if err := ingest.Read(strings.NewReader(log), a.Add); err != nil {
+		t.Fatal(err)
+	}
+	p := a.Patterns()[0]
+	if len(p.Slots) != 2 || p.Slots[0].Name != "took" || p.Slots[1].Name != "id" {
+		t.Fatalf("slots = %+v", p.Slots)
+	}
+	if b := p.Breakdown(); len(b) != 2 || b[1] != "id: 7 (2×)" {
+		t.Errorf("breakdown = %q", b)
+	}
+}
+
+func TestSlotValuesCapped(t *testing.T) {
+	a := New(drain.DefaultConfig())
+	for i := 0; i < MaxSlotValues+10; i++ {
+		a.Add(ingest.Record{Message: "user " + strconv.Itoa(i) + " logged in", Line: i + 1})
+	}
+	s := a.Patterns()[0].Slots[0]
+	if len(s.Values) != MaxSlotValues || s.Other != 10 || s.Seen != MaxSlotValues+10 {
+		t.Errorf("slot = %d values, other %d, seen %d", len(s.Values), s.Other, s.Seen)
+	}
+}
+
+func TestBreakdownSpreadAndJSONNames(t *testing.T) {
+	a := New(drain.DefaultConfig())
+	for i := 0; i < 20; i++ {
+		a.Add(ingest.Record{Message: `Got response: {"id": ` + strconv.Itoa(i%10) + `}`, Line: i + 1})
+	}
+	got := a.Patterns()[0].Breakdown()
+	if len(got) != 1 || got[0] != "id: spread over 10 values, none above 20%" {
+		t.Errorf("breakdown = %q", got)
 	}
 }
 

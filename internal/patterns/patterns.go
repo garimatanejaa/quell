@@ -29,8 +29,10 @@ type Pattern struct {
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
 	// Source is where the first line came from, such as a file path.
-	Source  string `json:"source,omitempty"`
-	Sample  string `json:"sample"`
+	Source string `json:"source,omitempty"`
+	Sample string `json:"sample"`
+	// Slots count the values behind the pattern's placeholders.
+	Slots   []Slot `json:"slots,omitempty"`
 	cluster *drain.Cluster
 }
 
@@ -56,6 +58,7 @@ func (a *Analyzer) Restore(p Pattern) {
 	if cp.Levels == nil {
 		cp.Levels = map[string]int{}
 	}
+	cp.Slots = copySlots(p.Slots)
 	cp.cluster = c
 	a.byID[p.ID] = &cp
 }
@@ -79,7 +82,9 @@ func (a *Analyzer) Add(r ingest.Record) { a.Observe(r) }
 func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	a.total++
 	now := a.When(r)
-	c, _ := a.parser.Add(stripPrefix(mask.Line(r.Message)))
+	masked := mask.Line(r.Message)
+	rest := stripPrefix(masked)
+	c, _ := a.parser.Add(rest)
 	p, ok := a.byID[c.ID]
 	if !ok {
 		p = &Pattern{ID: c.ID, Levels: map[string]int{}, First: r.Line, FirstSeen: now,
@@ -94,6 +99,7 @@ func (a *Analyzer) Observe(r ingest.Record) (*Pattern, bool) {
 	if now.Before(p.FirstSeen) {
 		p.FirstSeen = now
 	}
+	p.observeValues(r.Message, masked, rest)
 	if r.Level != "" {
 		p.Levels[r.Level]++
 	}
@@ -120,6 +126,7 @@ func (a *Analyzer) Snapshot(p *Pattern) Pattern {
 	for k, v := range p.Levels {
 		cp.Levels[k] = v
 	}
+	cp.Slots = copySlots(p.Slots)
 	cp.cluster = nil
 	return cp
 }

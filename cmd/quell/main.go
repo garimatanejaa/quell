@@ -88,6 +88,7 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 	minCount := fs.Int("min", 1, "hide patterns seen fewer times than this")
 	asJSON := fs.Bool("json", false, "print JSON instead of a table")
 	samples := fs.Bool("samples", false, "show one example line under each pattern")
+	values := fs.Bool("values", false, "show the most common values behind each pattern's placeholders")
 	sim := fs.Float64("sim", drain.DefaultConfig().SimThreshold, "similarity (0-1) a line needs to join a pattern")
 	db := fs.Bool("db", false, "show the patterns saved by quell watch instead of reading logs")
 	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
@@ -154,7 +155,7 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 			Shown    []*patterns.Pattern `json:"shown"`
 		}{lines, len(all), shown})
 	}
-	printTable(stdout, lines, len(all), shown, cut, *samples)
+	printTable(stdout, lines, len(all), shown, cut, *samples, *values)
 	return nil
 }
 
@@ -247,7 +248,7 @@ func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		if len(shown) > 10 {
 			shown, cut = shown[:10], len(shown)-10
 		}
-		printTable(stdout, total, len(all), shown, cut, false)
+		printTable(stdout, total, len(all), shown, cut, false, false)
 	}
 	return err
 }
@@ -275,7 +276,7 @@ func displayName(name string) string {
 	return name
 }
 
-func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut int, samples bool) {
+func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut int, samples, values bool) {
 	if lines == 0 {
 		fmt.Fprintln(w, "quell: no log lines read")
 		return
@@ -305,6 +306,11 @@ func printTable(w io.Writer, lines, total int, shown []*patterns.Pattern, cut in
 		}
 		share := 100 * float64(p.Count) / float64(lines)
 		fmt.Fprintf(w, "%s %*s  %5.1f%%  %-5s  %s\n", marker, countW, commas(p.Count), share, level, p.Template)
+		if values {
+			for _, line := range p.Breakdown() {
+				fmt.Fprintf(w, "  %*s  %s\n", countW+15, "", line)
+			}
+		}
 		if samples {
 			first, _, _ := strings.Cut(p.Sample, "\n")
 			fmt.Fprintf(w, "  %*s  e.g. line %d: %s\n", countW+15, "", p.First, first)
