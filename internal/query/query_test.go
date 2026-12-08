@@ -233,3 +233,22 @@ func TestTraceAcrossServices(t *testing.T) {
 		t.Errorf("unknown service: %v", err)
 	}
 }
+
+func TestFixCodeFromHits(t *testing.T) {
+	s := New(noisySource())
+	hits := []codemap.Snippet{
+		{Repo: "booking-service", File: "src/PartnerBookingCacheService.java", Line: 128,
+			Code: "    for (Long id : ids) {\n        cache.remove(id);\n        log.info(\"[PartnerBookingCacheService] Evicted cache for partnerId: {}\", id);\n    }"},
+	}
+	got, err := s.FixCode(context.Background(), 2, hits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, got, "Remove duplicate log line in PartnerBookingCacheService.java",
+		"File: booking-service: src/PartnerBookingCacheService.java, line 130",
+		`log.info("[PartnerBookingCacheService] Evicted cache`, "with nothing (delete them).", "Commit message:")
+
+	if _, err := s.FixCode(context.Background(), 1, hits); err == nil || !strings.Contains(err.Error(), "the duplicate to change is #2") {
+		t.Errorf("keep-side id: %v", err)
+	}
+}

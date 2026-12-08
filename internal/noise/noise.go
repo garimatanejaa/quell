@@ -180,7 +180,7 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 		if share := float64(p.Count) / float64(perService[p.Service]); share >= opt.VolumeShare && !paired[p.ID] {
 			of := "all lines"
 			if len(perService) > 1 {
-				of = name(p.Service) + "'s lines"
+				of = "the lines from " + name(p.Service)
 			}
 			fs = append(fs, Finding{
 				Kind: HighVolume, Patterns: []*patterns.Pattern{p}, Save: p.Count,

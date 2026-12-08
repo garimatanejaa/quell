@@ -76,7 +76,7 @@ func TestListsTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{"quell_overview": false, "quell_errors": false, "quell_new_patterns": false,
-		"quell_pattern_lines": false, "quell_search": false, "quell_noise": false, "quell_match_code": false, "quell_trace": false}
+		"quell_pattern_lines": false, "quell_search": false, "quell_noise": false, "quell_match_code": false, "quell_trace": false, "quell_fix_code": false}
 	for _, tool := range res.Tools {
 		if _, ok := want[tool.Name]; ok {
 			want[tool.Name] = true

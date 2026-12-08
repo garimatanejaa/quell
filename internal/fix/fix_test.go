@@ -103,7 +103,7 @@ func TestPlanAcrossLanguages(t *testing.T) {
 		loop(7, "synced warehouse row <num>"),
 		loop(8, "legacy charge trace <num>"),
 		{Kind: noise.Duplicate, Save: 10, Why: "x", Patterns: []*patterns.Pattern{
-			pat(9, "Admin bookings fetched for partner <num>"), pat(10, "something else entirely"),
+			pat(9, "Admin bookings fetched for partner <num>"), pat(10, "Fetching admin bookings for partner <num>"),
 		}},
 		{Kind: noise.HighVolume, Save: 300, Why: "30% of all lines.", Patterns: []*patterns.Pattern{pat(11, "finished queue batch of <num> items")}},
 		{Kind: noise.ConstantField, Why: "skill is always DAY", Patterns: []*patterns.Pattern{pat(3, "SOFT_ASSIGNMENT_SLOTS_BY_SKILL_DAY skill=<*> slot=<*>")}},
@@ -261,5 +261,41 @@ func TestBranchCommitsEachChange(t *testing.T) {
 	}
 	if body := PRBody(plan); !strings.Contains(body, "| 1 |") || !strings.Contains(PRTitle(plan), "16%") {
 		t.Errorf("title %q body:\n%s", PRTitle(plan), body)
+	}
+}
+
+// A duplicate that says something the kept line doesn't is left for a
+// person (the CHECKOUT trigger here), not deleted.
+func TestDuplicateThatAddsInformationIsReviewed(t *testing.T) {
+	f := noise.Finding{Kind: noise.Duplicate, Save: 50, Why: "x", Patterns: []*patterns.Pattern{
+		pat(1, "[SoftAssignment] trigger=CHECKOUT hub=<num> parentHub=<num> date=<date>"),
+		pat(2, "[SoftAssignment] emitted trigger hub=<num>, date=<date>"),
+	}}
+	lines := []string{`        log.info("[SoftAssignment] trigger=CHECKOUT hub={} parentHub={} date={}", hub, parent, date);`}
+	_, why := At(f, 1000, "T.java", lines, 0)
+	if !strings.HasPrefix(why, ReviewPrefix) || !strings.Contains(why, "CHECKOUT") || !strings.Contains(why, "parentHub") {
+		t.Errorf("why = %q", why)
+	}
+}
+
+func TestDeletionTakesTheBlankLineWithIt(t *testing.T) {
+	f := noise.Finding{Kind: noise.Duplicate, Save: 50, Why: "x", Patterns: []*patterns.Pattern{
+		pat(1, "Evicted cache for partnerId: <num>"), pat(2, "Evicting cache for <num> partners"),
+	}}
+	src := "    void evict() {\n        log.info(\"Evicting cache for {} partners\", n);\n        cache.clear();\n        log.info(\"Evicted cache for partnerId: {}\", id);\n\n    }\n"
+	lines := strings.Split(src, "\n")
+	c, why := At(f, 1000, "C.java", lines, 3)
+	if why != "" {
+		t.Fatal(why)
+	}
+	if len(c.Old) != 2 || c.Old[1] != "" {
+		t.Errorf("old = %q", c.Old)
+	}
+	// The demote of a call spanning lines changes only its first line.
+	g := noise.Finding{Kind: noise.PerRequestLoop, Save: 50, Why: "x", Patterns: []*patterns.Pattern{pat(3, "slot <*> for skill <*>")}}
+	lines = []string{`        log.info("slot {} for skill {}",`, `                slot,`, `                skill);`}
+	c, why = At(g, 1000, "S.java", lines, 0)
+	if why != "" || len(c.Old) != 1 || c.New[0] != `        log.debug("slot {} for skill {}",` {
+		t.Errorf("demote: %+v %q", c, why)
 	}
 }

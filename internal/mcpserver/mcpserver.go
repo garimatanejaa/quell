@@ -23,8 +23,8 @@ trace ID from a line and call quell_trace; quell_search finds lines by any text.
 When the logs come from several services, pass service to narrow a tool to one.
 To find log lines worth removing, use quell_noise. To find the code that writes a
 pattern: if you have a code-search MCP tool (any code index), run the finding's code
-query with it and pass the hits to quell_match_code. Prefer that over grepping repos,
-which costs far more tokens.
+query with it and pass the hits to quell_match_code, or to quell_fix_code for the exact
+edit. Prefer that over grepping repos, which costs far more tokens.
 The logs come from "quell watch" (live files) or "quell import" (exports).`
 
 type overviewIn struct {
@@ -143,14 +143,28 @@ func New(svc *query.Service, version string) *mcp.Server {
 			"of the log statement that writes a pattern. Use it after running a quell_noise code query.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in matchIn) (*mcp.CallToolResult, any, error) {
-		hits := make([]codemap.Snippet, len(in.Hits))
-		for i, h := range in.Hits {
-			hits[i] = codemap.Snippet{Repo: h.Repo, File: h.File, Line: h.Line, Code: h.Code}
-		}
-		return text(svc.MatchCode(ctx, in.PatternID, hits))
+		return text(svc.MatchCode(ctx, in.PatternID, snippets(in.Hits)))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "quell_fix_code",
+		Description: "Given a quell_noise finding's pattern id and hits from any code-search tool, returns the exact edit that fixes it: " +
+			"the file and line, the lines to replace and what to put instead (delete a duplicate, or lower the level to DEBUG), and a commit message. " +
+			"Use it to fix noise in any service's repository; then make the edit with your own file tools.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in matchIn) (*mcp.CallToolResult, any, error) {
+		return text(svc.FixCode(ctx, in.PatternID, snippets(in.Hits)))
 	})
 
 	return s
+}
+
+func snippets(in []hitIn) []codemap.Snippet {
+	hits := make([]codemap.Snippet, len(in))
+	for i, h := range in {
+		hits[i] = codemap.Snippet{Repo: h.Repo, File: h.File, Line: h.Line, Code: h.Code}
+	}
+	return hits
 }
 
 // text wraps a query answer as a tool result. An error becomes a tool
