@@ -44,6 +44,9 @@ func TestKubernetesSpringLine(t *testing.T) {
 	if r.Message != "Evicted cache for partnerId: 4821" {
 		t.Errorf("Message = %q", r.Message)
 	}
+	if r.TraceID != "22161c311bfaee2c" {
+		t.Errorf("TraceID = %q", r.TraceID)
+	}
 	if r.Level != "INFO" || r.Logger != "service.SlotAdapter" {
 		t.Errorf("Level %q, Logger %q", r.Level, r.Logger)
 	}

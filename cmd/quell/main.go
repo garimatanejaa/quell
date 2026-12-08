@@ -15,9 +15,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/garimatanejaa/quell/internal/codemap"
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
 	"github.com/garimatanejaa/quell/internal/mcpserver"
+	"github.com/garimatanejaa/quell/internal/noise"
 	"github.com/garimatanejaa/quell/internal/patterns"
 	"github.com/garimatanejaa/quell/internal/query"
 	"github.com/garimatanejaa/quell/internal/store"
@@ -32,6 +34,7 @@ const usage = `Quell turns noisy logs into a short list of patterns.
 Usage:
   quell watch [flags] file ...        follow log files and save their patterns
   quell patterns [flags] [file ...]   group log lines into patterns
+  quell noise [flags] [file ...]      find log lines worth removing, and the code that writes them
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
@@ -39,6 +42,7 @@ Usage:
 Examples:
   quell watch logs/app.log            follow a file; Ctrl-C to stop
   quell patterns --db                 show what watch has saved
+  quell noise --repo . app.log        what to cut from the logs, with file:line
   npm run dev 2>&1 | quell patterns   group lines from a pipe
   claude mcp add quell -- quell mcp   let Claude Code ask Quell about your logs
 
@@ -64,6 +68,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return runWatch(ctx, args[1:], stdout, stderr)
 	case "patterns", "p":
 		return runPatterns(args[1:], stdin, stdout, stderr)
+	case "noise", "n":
+		return runNoise(args[1:], stdin, stdout, stderr)
 	case "mcp":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -169,6 +175,140 @@ func loadSaved(path string) ([]patterns.Pattern, error) {
 	}
 	defer st.Close()
 	return st.Patterns(context.Background())
+}
+
+func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("noise", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	top := fs.Int("n", 10, "show at most this many findings (0 = all)")
+	repo := fs.String("repo", "", "source code folder to search for the lines that write each pattern")
+	db := fs.Bool("db", false, "analyse the patterns saved by quell watch instead of reading logs")
+	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
+	asJSON := fs.Bool("json", false, "print JSON instead of text")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: quell noise [flags] [file ...]")
+		fmt.Fprintln(stderr, "Finds log patterns that cost lines without telling you anything new.")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+
+	var ps []*patterns.Pattern
+	if *db {
+		saved, err := loadSaved(*dbPath)
+		if err != nil {
+			return err
+		}
+		for i := range saved {
+			ps = append(ps, &saved[i])
+		}
+	} else {
+		a := patterns.New(drain.DefaultConfig())
+		files := fs.Args()
+		if len(files) == 0 {
+			files = []string{"-"}
+		}
+		for _, name := range files {
+			if err := readInto(a, name, stdin); err != nil {
+				return err
+			}
+		}
+		ps = a.Patterns()
+	}
+	rep := noise.Analyze(ps, noise.Options{})
+
+	var ix *codemap.Index
+	if *repo != "" {
+		var err error
+		if ix, err = codemap.Build(*repo); err != nil {
+			return fmt.Errorf("reading %s: %w", *repo, err)
+		}
+	}
+	type located struct {
+		noise.Finding
+		Templates []string             `json:"templates"`
+		Code      [][]codemap.Location `json:"code,omitempty"`
+	}
+	shown := rep.Findings
+	if *top > 0 && len(shown) > *top {
+		shown = shown[:*top]
+	}
+	out := make([]located, len(shown))
+	for i, f := range shown {
+		out[i].Finding = f
+		for _, p := range f.Patterns {
+			out[i].Templates = append(out[i].Templates, p.Template)
+			if ix != nil {
+				out[i].Code = append(out[i].Code, ix.Find(p.Template, p.Logger, 2))
+			}
+		}
+	}
+
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(struct {
+			Lines    int       `json:"lines"`
+			Save     int       `json:"save_lines"`
+			Cut      int       `json:"cut_lines"`
+			Demote   int       `json:"demote_lines"`
+			Findings []located `json:"findings"`
+		}{rep.Lines, rep.Save, rep.Cut, rep.Demote, out})
+	}
+
+	if rep.Lines == 0 {
+		fmt.Fprintln(stdout, "quell: no log lines read")
+		return nil
+	}
+	fmt.Fprintf(stdout, "quell noise: %s lines in %d patterns.\n", commas(rep.Lines), len(ps))
+	if len(rep.Findings) == 0 {
+		fmt.Fprintln(stdout, "No noise found: no duplicates, loops or high-volume lines.")
+		return nil
+	}
+	pct := func(n int) float64 { return 100 * float64(n) / float64(rep.Lines) }
+	fmt.Fprintf(stdout, "Removing duplicates and per-item loop lines would cut %s lines (%.0f%%) without losing information.\n",
+		commas(rep.Cut), pct(rep.Cut))
+	if rep.Demote > 0 {
+		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
+	}
+	if ix == nil {
+		fmt.Fprintln(stdout, "Add --repo <source folder> to see the line of code behind each one.")
+	}
+	for i, f := range out {
+		head := f.Title()
+		if f.Save > 0 {
+			head += fmt.Sprintf(": saves %s lines (%.1f%%)", commas(f.Save), 100*float64(f.Save)/float64(rep.Lines))
+		}
+		fmt.Fprintf(stdout, "\n%d. %s\n", i+1, head)
+		for j, p := range f.Patterns {
+			fmt.Fprintf(stdout, "   %6s×  %s\n", commas(p.Count), clipText(p.Template, 110))
+			if ix != nil {
+				locs := f.Code[j]
+				if len(locs) == 0 {
+					fmt.Fprintf(stdout, "            code: not found in %s\n", *repo)
+				}
+				for _, l := range locs {
+					fmt.Fprintf(stdout, "            code: %s:%d  %s\n", l.File, l.Line, clipText(l.Text, 90))
+				}
+			}
+		}
+		fmt.Fprintf(stdout, "   Why: %s\n   Fix: %s\n", f.Why, f.Fix)
+	}
+	if hidden := len(rep.Findings) - len(shown); hidden > 0 {
+		fmt.Fprintf(stdout, "\n%d more findings not shown (use -n 0 to show all)\n", hidden)
+	}
+	return nil
+}
+
+func clipText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
 }
 
 // runMCP serves the MCP tools over stdin and stdout. Stdout belongs to the
