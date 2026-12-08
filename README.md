@@ -26,10 +26,10 @@ quell: 1,804 lines → 10 patterns (180× smaller)
 Early development. Working today:
 
 - `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines, masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
+- `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 
 Planned for v0.1:
 
-- `quell watch` for local files and Docker containers, with patterns stored in SQLite
 - an MCP server, so Claude Code and Codex can ask "what errors started after the deploy?"
 - a noise report that traces each noisy pattern to the line of code that writes it
 - fix PRs, opened through the GitHub CLI, that remove or quiet those lines
@@ -46,6 +46,15 @@ go install github.com/garimatanejaa/quell/cmd/quell@latest
 ## Usage
 
 ```sh
+quell watch logs/app.log                  # follow a file; Ctrl-C to stop
+quell watch --from-end logs/app.log       # only lines written from now on
+quell patterns --db                       # patterns saved by watch
+quell patterns --db --errors              # just the errors
+```
+
+To group a file or a pipe once, without saving:
+
+```sh
 quell patterns app.log                    # top 20 patterns
 quell patterns -n 0 app.log               # every pattern
 quell patterns --errors app.log           # only patterns that look like errors
@@ -56,6 +65,8 @@ docker logs api 2>&1 | quell patterns     # any container's logs
 ```
 
 A `!` in the first column marks patterns that look like errors.
+
+`quell watch` keeps raw lines for 7 days (`--keep-days` changes it); patterns and their counts are kept until you delete `.quell/`.
 
 ## Your secrets stay out
 

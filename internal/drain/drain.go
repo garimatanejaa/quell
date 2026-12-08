@@ -58,6 +58,7 @@ type Parser struct {
 	cfg      Config
 	root     *node
 	clusters []*Cluster
+	lastID   int
 }
 
 // New returns an empty Parser.
@@ -90,10 +91,29 @@ func (p *Parser) Add(masked string) (*Cluster, bool) {
 		return c, false
 	}
 
-	c := &Cluster{ID: len(p.clusters) + 1, Tokens: append([]string(nil), tokens...), Count: 1}
+	p.lastID++
+	c := &Cluster{ID: p.lastID, Tokens: append([]string(nil), tokens...), Count: 1}
 	p.clusters = append(p.clusters, c)
 	leaf.clusters = append(leaf.clusters, c)
 	return c, true
+}
+
+// Restore puts back a pattern saved earlier, keeping its ID, so a
+// restarted parser keeps grouping into the same patterns. Restore every
+// saved pattern before the first Add.
+func (p *Parser) Restore(id int, template string, count int) *Cluster {
+	tokens := strings.Fields(template)
+	if len(tokens) == 0 {
+		tokens = []string{""}
+	}
+	c := &Cluster{ID: id, Tokens: tokens, Count: count}
+	leaf := p.leafFor(tokens)
+	leaf.clusters = append(leaf.clusters, c)
+	p.clusters = append(p.clusters, c)
+	if id > p.lastID {
+		p.lastID = id
+	}
+	return c
 }
 
 // leafFor walks (and grows) the tree to the leaf for these tokens.

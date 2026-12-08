@@ -22,6 +22,9 @@ type Record struct {
 	Level string
 	// Line is the 1-based line number where the event starts.
 	Line int
+	// Source is where the event came from, such as a file path. Read
+	// leaves it empty; callers that read several sources set it.
+	Source string
 }
 
 // MaxLineBytes is the longest single line Quell reads; longer lines are cut.
@@ -53,8 +56,6 @@ func isContinuation(line string) bool {
 	return false
 }
 
-// The last line of a Python traceback names the exception without
-// indentation, e.g. "ValueError: bad input".
 // Go panics: "panic: ..." or "fatal error: ...", a blank line, then
 // goroutine headers and unindented function lines.
 var (
@@ -62,64 +63,98 @@ var (
 	goTraceLineRe  = regexp.MustCompile(`^(?:goroutine \d+ \[|created by |[\w./*()\[\]-]+\(.*\)$)`)
 )
 
+// The last line of a Python traceback names the exception without
+// indentation, e.g. "ValueError: bad input".
 var pythonExceptionRe = regexp.MustCompile(`^[A-Za-z_][\w.]*(?:Error|Exception|Interrupt|Exit|Warning)\b`)
+
+// Joiner turns lines into records one line at a time. It holds the
+// current record until a line arrives that starts the next one, so a
+// stack trace stays attached to its log line. Call Flush when no more
+// lines are coming soon (end of input, or the file went quiet).
+type Joiner struct {
+	emit                 func(Record)
+	cur                  *Record
+	raw                  strings.Builder
+	inPyTrace, inGoTrace bool
+	n                    int
+}
+
+// NewJoiner returns a Joiner that passes each finished record to emit.
+func NewJoiner(emit func(Record)) *Joiner { return &Joiner{emit: emit} }
+
+// SkipLines tells the Joiner that n lines came before the first one it
+// will be given, so line numbers stay right when reading resumes.
+func (j *Joiner) SkipLines(n int) { j.n += n }
+
+// Lines is the number of lines pushed so far, skipped ones included.
+func (j *Joiner) Lines() int { return j.n }
+
+// Push adds the next line, without its line ending.
+func (j *Joiner) Push(line string) {
+	j.n++
+	line = strings.TrimRight(line, "\r")
+	if j.cur != nil {
+		blank := strings.TrimSpace(line) == ""
+		switch {
+		case j.inGoTrace && (blank || goTraceLineRe.MatchString(line)):
+			if !blank {
+				j.add(line)
+			}
+			return
+		case isContinuation(line):
+			if strings.HasPrefix(line, "Traceback (most recent call last):") {
+				j.inPyTrace = true
+			}
+			j.add(line)
+			return
+		case j.inPyTrace && pythonExceptionRe.MatchString(line):
+			j.add(line)
+			j.inPyTrace = false
+			return
+		}
+	}
+	j.Flush()
+	if strings.TrimSpace(line) == "" {
+		return
+	}
+	j.inPyTrace = strings.HasPrefix(line, "Traceback (most recent call last):")
+	j.inGoTrace = goTraceStartRe.MatchString(line)
+	rec := parse(line)
+	rec.Line = j.n
+	j.cur = &rec
+	j.raw.WriteString(line)
+}
+
+func (j *Joiner) add(line string) {
+	j.raw.WriteByte('\n')
+	j.raw.WriteString(line)
+}
+
+// Flush emits the record being held, if any.
+func (j *Joiner) Flush() {
+	if j.cur == nil {
+		return
+	}
+	j.cur.Raw = j.raw.String()
+	j.emit(*j.cur)
+	j.cur = nil
+	j.raw.Reset()
+	j.inPyTrace, j.inGoTrace = false, false
+}
+
+// Pending reports whether a record is being held.
+func (j *Joiner) Pending() bool { return j.cur != nil }
 
 // Read calls fn for each record in r, in order. It stops at the first
 // error from r and returns it; io.EOF is not an error.
 func Read(r io.Reader, fn func(Record)) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), MaxLineBytes)
-
-	var cur *Record
-	var raw strings.Builder
-	inPyTrace, inGoTrace := false, false
-	flush := func() {
-		if cur == nil {
-			return
-		}
-		cur.Raw = raw.String()
-		fn(*cur)
-		cur = nil
-		raw.Reset()
-	}
-
-	n := 0
+	j := NewJoiner(fn)
 	for sc.Scan() {
-		n++
-		line := strings.TrimRight(sc.Text(), "\r")
-		if cur != nil && inGoTrace && (strings.TrimSpace(line) == "" || goTraceLineRe.MatchString(line)) {
-			if strings.TrimSpace(line) != "" {
-				raw.WriteByte('\n')
-				raw.WriteString(line)
-			}
-			continue
-		}
-		if cur != nil && isContinuation(line) {
-			if strings.HasPrefix(line, "Traceback (most recent call last):") {
-				inPyTrace = true
-			}
-			raw.WriteByte('\n')
-			raw.WriteString(line)
-			continue
-		}
-		if cur != nil && inPyTrace && pythonExceptionRe.MatchString(line) {
-			raw.WriteByte('\n')
-			raw.WriteString(line)
-			inPyTrace = false
-			continue
-		}
-		inPyTrace = strings.HasPrefix(line, "Traceback (most recent call last):")
-		inGoTrace = goTraceStartRe.MatchString(line)
-		flush()
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		rec := parse(line)
-		rec.Line = n
-		cur = &rec
-		raw.WriteString(line)
+		j.Push(sc.Text())
 	}
-	flush()
+	j.Flush()
 	return sc.Err()
 }
 

@@ -1,0 +1,219 @@
+package watch
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/store"
+)
+
+// memStore is an in-memory Store, so these tests need no database.
+type memStore struct {
+	mu        sync.Mutex
+	patterns  map[int]patterns.Pattern
+	lines     []store.Line
+	positions map[string]store.Position
+}
+
+func newMemStore() *memStore {
+	return &memStore{patterns: map[int]patterns.Pattern{}, positions: map[string]store.Position{}}
+}
+
+func (m *memStore) Patterns(context.Context) ([]patterns.Pattern, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []patterns.Pattern
+	for _, p := range m.patterns {
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (m *memStore) Positions(context.Context) (map[string]store.Position, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]store.Position{}
+	for k, v := range m.positions {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (m *memStore) Prune(context.Context, time.Time) (int64, error) { return 0, nil }
+
+func (m *memStore) Save(_ context.Context, b store.Batch) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range b.Patterns {
+		if old, ok := m.patterns[p.ID]; ok {
+			p.FirstSeen, p.Sample, p.Source, p.First = old.FirstSeen, old.Sample, old.Source, old.First
+		}
+		m.patterns[p.ID] = p
+	}
+	m.lines = append(m.lines, b.Lines...)
+	for k, v := range b.Positions {
+		m.positions[k] = v
+	}
+	return nil
+}
+
+func (m *memStore) linesOf(id int) []store.Line {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []store.Line
+	for _, l := range m.lines {
+		if l.PatternID == id {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// syncBuffer is a bytes.Buffer safe to read while Run writes to it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func appendTo(t *testing.T, path, s string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(s); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+type run struct {
+	out    *syncBuffer
+	cancel context.CancelFunc
+	done   chan struct{}
+	res    *Result
+	err    error
+}
+
+func startRun(t *testing.T, st Store, paths ...string) *run {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &run{out: &syncBuffer{}, cancel: cancel, done: make(chan struct{})}
+	go func() {
+		defer close(r.done)
+		r.res, r.err = Run(ctx, Options{Paths: paths, Store: st, Out: r.out,
+			Poll: 10 * time.Millisecond, SaveEvery: 50 * time.Millisecond, IdleFlush: 30 * time.Millisecond})
+	}()
+	return r
+}
+
+func (r *run) stop(t *testing.T) {
+	t.Helper()
+	r.cancel()
+	<-r.done
+	if r.err != nil {
+		t.Fatalf("Run: %v", r.err)
+	}
+}
+
+func TestWatchCountsSavesAndResumes(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "app.log")
+	appendTo(t, logPath, "INFO user 1 logged in\nINFO user 2 logged in\n")
+
+	st := newMemStore()
+	r := startRun(t, st, logPath)
+	waitFor(t, "catch-up message", func() bool { return strings.Contains(r.out.String(), "watching ") })
+
+	// A new error with a stack trace arrives while watching.
+	appendTo(t, logPath, "ERROR payment failed for order 77\n\tat Pay.charge(Pay.java:88)\n")
+	waitFor(t, "new error pattern", func() bool { return strings.Contains(r.out.String(), "payment failed for order <num>") })
+	r.stop(t)
+
+	out := r.out.String()
+	if !strings.Contains(out, "! ") || !strings.Contains(out, "(app.log:3)") {
+		t.Errorf("new-pattern line missing marker or location:\n%s", out)
+	}
+	if strings.Contains(out, "user <num> logged in") {
+		t.Errorf("patterns read during catch-up should not be announced:\n%s", out)
+	}
+	if r.res.Read != 3 {
+		t.Errorf("read %d records, want 3", r.res.Read)
+	}
+
+	// Restart: nothing is counted twice, and line numbers carry on.
+	appendTo(t, logPath, "INFO user 3 logged in\nERROR payment failed for order 78\n")
+	r = startRun(t, st, logPath)
+	waitFor(t, "catch-up message", func() bool { return strings.Contains(r.out.String(), "watching ") })
+	r.stop(t)
+	if r.res.Read != 2 {
+		t.Errorf("after restart read %d records, want 2 (only the new lines)", r.res.Read)
+	}
+
+	ps, _ := st.Patterns(context.Background())
+	counts := map[string]int{}
+	var errID int
+	for _, p := range ps {
+		counts[p.Template] = p.Count
+		if p.IsError {
+			errID = p.ID
+		}
+	}
+	if counts["user <num> logged in"] != 3 || counts["payment failed for order <num>"] != 2 || len(ps) != 2 {
+		t.Errorf("saved counts = %v", counts)
+	}
+	lines := st.linesOf(errID)
+	if len(lines) != 2 || lines[0].Line != 3 || lines[1].Line != 6 || !strings.Contains(lines[0].Raw, "Pay.java:88") {
+		t.Errorf("raw lines of the error = %+v", lines)
+	}
+}
+
+func TestWatchHoldsStackTraceUntilComplete(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "app.log")
+	st := newMemStore()
+	r := startRun(t, st, logPath)
+	time.Sleep(50 * time.Millisecond)
+	appendTo(t, logPath, "ERROR boom\n")
+	time.Sleep(10 * time.Millisecond)
+	appendTo(t, logPath, "\tat A.b(A.java:1)\n")
+	waitFor(t, "error pattern", func() bool { return strings.Contains(r.out.String(), "boom") })
+	r.stop(t)
+	ps, _ := st.Patterns(context.Background())
+	if len(ps) != 1 {
+		t.Fatalf("got %d patterns, want 1", len(ps))
+	}
+	if !strings.Contains(ps[0].Sample, "A.java:1") {
+		t.Errorf("stack trace not kept with its line: %q", ps[0].Sample)
+	}
+}
