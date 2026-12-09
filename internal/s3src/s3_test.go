@@ -69,3 +69,43 @@ func TestSplit(t *testing.T) {
 		t.Error("empty bucket accepted")
 	}
 }
+
+func TestExpandTimeFolders(t *testing.T) {
+	until := time.Date(2026, 12, 9, 2, 10, 0, 0, time.UTC)
+	got, err := s3src.Expand("s3://logs.prod/logs/{date}/{hour}/booking-service/", until.Add(-2*time.Hour), until)
+	want := []string{
+		"s3://logs.prod/logs/2026-12-09/00/booking-service/",
+		"s3://logs.prod/logs/2026-12-09/01/booking-service/",
+		"s3://logs.prod/logs/2026-12-09/02/booking-service/",
+	}
+	if err != nil || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("got %v, %v", got, err)
+	}
+	// Across midnight, in UTC whatever the local zone.
+	ist := time.FixedZone("IST", 5*3600+1800)
+	got, _ = s3src.Expand("s3://b/logs/{date}/{hour}/", time.Date(2026, 12, 9, 5, 0, 0, 0, ist), time.Date(2026, 12, 9, 5, 45, 0, 0, ist))
+	if strings.Join(got, " ") != "s3://b/logs/2026-12-08/23/ s3://b/logs/2026-12-09/00/" {
+		t.Errorf("midnight: %v", got)
+	}
+	if _, err := s3src.Expand("s3://b/logs/{date}/", time.Time{}, until); err == nil || !strings.Contains(err.Error(), "--since") {
+		t.Errorf("no since: %v", err)
+	}
+	if got, _ := s3src.Expand("s3://b/plain/", time.Time{}, until); len(got) != 1 {
+		t.Errorf("plain: %v", got)
+	}
+}
+
+func TestListTimeFolders(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().UTC()
+	gz(t, filepath.Join(dir, "logs", now.Format("2006-01-02"), now.Format("15"), "booking-service", "a.gz"), "x\n")
+	gz(t, filepath.Join(dir, "logs", "2020-01-01", "00", "booking-service", "old.gz"), "y\n")
+	s3test.FakeCLI(t, dir)
+	objs, err := s3src.List(context.Background(), "s3://logs/logs/{date}/{hour}/booking-service/", now.Add(-30*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(objs) != 1 || !strings.HasSuffix(objs[0].Key, "booking-service/a.gz") {
+		t.Errorf("objs = %+v", objs)
+	}
+}
