@@ -246,8 +246,8 @@ func TestBranchCommitsEachChange(t *testing.T) {
 		}
 		return "", nil
 	}
-	base, err := Branch(run, root, "quell/x", plan.Changes)
-	if err != nil || base != "main" {
+	base, kept, _, err := Branch(run, root, "quell/x", plan.Changes, "")
+	if err != nil || base != "main" || len(kept) != 2 {
 		t.Fatalf("base=%q err=%v", base, err)
 	}
 	commits := 0
@@ -297,5 +297,18 @@ func TestDeletionTakesTheBlankLineWithIt(t *testing.T) {
 	c, why = At(g, 1000, "S.java", lines, 0)
 	if why != "" || len(c.Old) != 1 || c.New[0] != `        log.debug("slot {} for skill {}",` {
 		t.Errorf("demote: %+v %q", c, why)
+	}
+}
+
+func TestSampledLineIsReviewedWithAHint(t *testing.T) {
+	_, ix := repo(t)
+	f := noise.Finding{Kind: noise.HighVolume, Save: 900, SampleOneIn: 10, Why: "30% of all lines.",
+		Patterns: []*patterns.Pattern{pat(4, "processing queue item <num>")}}
+	plan := Build(noise.Report{Lines: 3000, Findings: []noise.Finding{f}}, ix, Options{Demote: true})
+	if len(plan.Changes) != 0 || len(plan.Review) != 1 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if r := plan.Review[0]; r.Where != "jobs/worker.py:3" || !strings.Contains(r.Reason, "random.randrange(10)") {
+		t.Errorf("review = %+v", r)
 	}
 }

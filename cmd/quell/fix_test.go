@@ -26,7 +26,7 @@ func usersLog(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
 	for i := 0; i < 200; i++ {
-		fmt.Fprintf(&b, "2026-12-09T10:00:%02d.000Z INFO Entering function getUser with id %d\n", i%60, 1000+i)
+		fmt.Fprintf(&b, "2026-12-09T10:00:%02d.000Z INFO Entering function getUser with id %d\n", i%60, 1000+i%3)
 		fmt.Fprintf(&b, "2026-12-09T10:00:%02d.000Z INFO Exiting function getUser\n", i%60)
 		if i%10 == 0 {
 			fmt.Fprintf(&b, "2026-12-09T10:00:%02d.000Z INFO Order %d shipped to warehouse %d\n", i%60, i, i%7)
@@ -183,5 +183,57 @@ func TestFixEveryServiceWithRepos(t *testing.T) {
 	}
 	if !strings.Contains(errb.String(), "cloning file://") {
 		t.Errorf("payments should have been cloned:\n%s", errb.String())
+	}
+}
+
+func TestFixCheckDropsChangesThatBreakIt(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := jsRepo(t)
+	logs := usersLog(t)
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "test")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "test@example.com")
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"commit", "-q", "-m", "init"}} {
+		if _, err := fix.Exec(root, "", "git", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A "test suite" that needs the Exiting line logged with console.log.
+	check := `grep -q 'console.log("Exiting' users.js || { echo "test: exit log missing"; exit 1; }`
+	var out, errb bytes.Buffer
+	err := runFix([]string{"--demote", "--branch", "--name", "quell/check", "--check", check, "--repo", root, logs},
+		strings.NewReader(""), &out, &errb, fix.Exec)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errb.String())
+	}
+	body, _ := os.ReadFile(filepath.Join(root, "users.js"))
+	if !strings.Contains(string(body), `console.debug("Entering`) || !strings.Contains(string(body), `console.log("Exiting`) {
+		t.Errorf("users.js:\n%s", body)
+	}
+	if n, _ := fix.Exec(root, "", "git", "rev-list", "--count", "main..quell/check"); n != "1" {
+		t.Errorf("%s commits, want 1", n)
+	}
+	if !strings.Contains(errb.String(), "dropped users.js:4: breaks the check: test: exit log missing") {
+		t.Errorf("stderr:\n%s", errb.String())
+	}
+	if st, _ := fix.Exec(root, "", "git", "status", "--porcelain"); st != "" {
+		t.Errorf("working tree left dirty: %q", st)
+	}
+
+	// A check that fails before any change stops before branching.
+	fix.Exec(root, "", "git", "checkout", "-q", "main")
+	errb.Reset()
+	err = runFix([]string{"--demote", "--branch", "--name", "quell/never", "--check", "exit 3", "--repo", root, logs},
+		strings.NewReader(""), &out, &errb, fix.Exec)
+	if err == nil || !strings.Contains(err.Error(), "fails before any change") {
+		t.Errorf("err = %v", err)
+	}
+	if b, _ := fix.Exec(root, "", "git", "branch", "--list", "quell/never"); b != "" {
+		t.Errorf("branch made anyway: %q", b)
 	}
 }

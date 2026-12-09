@@ -39,6 +39,7 @@ Usage:
   quell patterns [flags] [path ...]   group log lines into patterns
   quell noise [flags] [path ...]      find log lines worth removing, and the code that writes them
   quell fix [flags] [path ...]        change the code that writes noisy lines (diff, branch or PR)
+  quell ui [flags] [path ...]         a local web page: patterns, errors, noise, traces
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
@@ -73,6 +74,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return runWatch(ctx, args[1:], stdout, stderr)
+	case "ui":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runUI(ctx, args[1:], stdout, stderr)
 	case "import", "i":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -343,7 +348,7 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fmt.Fprintf(stdout, "Removing duplicates and per-item loop lines would cut %s lines (%.0f%%) without losing information.\n",
 		commas(rep.Cut), pct(rep.Cut))
 	if rep.Demote > 0 {
-		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
+		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG or sampling them would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
 	}
 	if len(rep.Services) > 1 {
 		fmt.Fprintln(stdout, "By service:")

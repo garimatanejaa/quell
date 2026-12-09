@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quell</title>
+<style>
+:root {
+  --bg: #fbfbfa; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e7e5e0;
+  --accent: #2f5bd3; --err: #c8372d; --warn: #b7791f; --ok: #2e7d4f; --bar: #dfe6f8; --code: #f4f3f0;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141413; --panel: #1c1c1a; --ink: #ecebe6; --muted: #9a988f; --line: #2d2c29;
+    --accent: #8aa8ff; --err: #ff7a6e; --warn: #e5b562; --ok: #6fcf97; --bar: #263257; --code: #24231f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 16px; padding: 12px 20px; flex-wrap: wrap; }
+.brand { font-weight: 700; letter-spacing: .2px; font-size: 16px; }
+.stats { color: var(--muted); font-size: 13px; }
+.stats b { color: var(--ink); font-weight: 600; }
+.spacer { flex: 1; }
+select, input[type=text] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+input[type=text] { min-width: 260px; }
+label.live { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+nav { display: flex; gap: 2px; padding: 0 14px; }
+nav button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px; color: var(--muted); cursor: pointer; }
+nav button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+nav .n { font-size: 12px; color: var(--muted); margin-left: 4px; }
+main { padding: 16px 20px 60px; max-width: 1400px; margin: 0 auto; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.p { cursor: pointer; }
+tr.p:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count { position: relative; min-width: 110px; }
+.count .barfill { position: absolute; inset: 4px auto 4px 0; background: var(--bar); border-radius: 3px; z-index: 0; }
+.count span { position: relative; z-index: 1; }
+.tmpl { font-family: var(--mono); font-size: 12.5px; word-break: break-word; }
+.ph { color: var(--accent); }
+.lvl { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--code); color: var(--muted); }
+.lvl.ERROR, .lvl.FATAL { color: var(--err); background: color-mix(in srgb, var(--err) 12%, transparent); }
+.lvl.WARN { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.svc { font-size: 12px; padding: 1px 7px; border-radius: 10px; white-space: nowrap; border: 1px solid var(--line); }
+.new { font-size: 11px; font-weight: 700; color: var(--ok); margin-left: 6px; }
+.when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+tr.detail td { background: var(--bg); }
+.detail-box { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 16px; padding: 6px 2px; }
+.detail-box h4 { margin: 4px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+pre { margin: 0; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.raw { background: var(--code); border-radius: 6px; padding: 7px 9px; margin-bottom: 6px; }
+.raw .meta { font-family: system-ui, sans-serif; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+a.tr { color: var(--accent); cursor: pointer; text-decoration: none; font-family: var(--mono); }
+a.tr:hover { text-decoration: underline; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.card .big { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .sub { color: var(--muted); font-size: 12.5px; }
+.finding { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+.finding .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.finding .title { font-weight: 600; }
+.finding .save { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.finding .why { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.finding .fix { font-size: 13px; margin-top: 3px; }
+.timeline .row { display: grid; grid-template-columns: 84px 160px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.timeline .off { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+.error-box { color: var(--err); padding: 12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">Quell</div>
+    <div class="stats" id="stats">loading…</div>
+    <div class="spacer"></div>
+    <select id="service" title="Service"><option value="">All services</option></select>
+    <label class="live"><input type="checkbox" id="live"> Live</label>
+  </div>
+  <nav id="tabs">
+    <button data-tab="patterns" class="on">Patterns</button>
+    <button data-tab="errors">Errors<span class="n" id="n-errors"></span></button>
+    <button data-tab="noise">Noise</button>
+    <button data-tab="trace">Trace</button>
+    <button data-tab="search">Search</button>
+  </nav>
+</header>
+<main id="main"></main>
+
+<script>
+"use strict";
+const $ = (sel, el = document) => el.querySelector(sel);
+const state = { tab: "patterns", service: "", filter: "", trace: "", search: "", open: new Set() };
+const fmt = n => n.toLocaleString();
+const pct = (n, d) => !d ? "" : !n ? "0%" : (100 * n / d).toFixed(n / d < 0.1 ? 1 : 0) + "%";
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat(3)) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+
+// set replaces a node's children; arrays among them are spread.
+function set(node, ...kids) {
+  node.replaceChildren(...kids.flat(3).filter(k => k !== null && k !== undefined && k !== false && k !== ""));
+}
+
+async function api(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json();
+}
+const svcParam = () => state.service ? "service=" + encodeURIComponent(state.service) : "";
+
+// Stable colour per service name.
+function svcChip(name) {
+  if (!name) return null;
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = h % 360;
+  return el("span", { class: "svc", style: `border-color:hsl(${hue} 45% 60% / .6); color:hsl(${hue} 45% 45%)` }, name);
+}
+
+function tmpl(t) {
+  // Placeholders like <num> and <*> stand out from the fixed text.
+  const out = el("span", { class: "tmpl" });
+  for (const part of t.split(/(<[a-z*]+>)/)) {
+    if (/^<[a-z*]+>$/.test(part)) out.append(el("span", { class: "ph" }, part)); else out.append(part);
+  }
+  return out;
+}
+
+function ago(t) {
+  if (!t || t.startsWith("0001")) return "";
+  const d = new Date(t), s = (Date.now() - d) / 1000;
+  if (s < 0) return d.toLocaleString();
+  if (s < 90) return Math.round(s) + "s ago";
+  if (s < 5400) return Math.round(s / 60) + "m ago";
+  if (s < 129600) return Math.round(s / 3600) + "h ago";
+  return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function traceLink(id) {
+  return el("a", { class: "tr", title: "Follow this request through every service", onclick: e => { e.stopPropagation(); openTrace(id); } }, id.length > 18 ? id.slice(0, 6) + "…" + id.slice(-8) : id);
+}
+
+function rawLine(l, showPattern) {
+  return el("div", { class: "raw" },
+    el("div", { class: "meta" },
+      new Date(l.seen).toLocaleString(), "  ·  ", l.service ? l.service + "  ·  " : "",
+      (l.source || "").split("/").pop() + ":" + l.line,
+      showPattern ? "  ·  #" + l.pattern_id : "",
+      l.trace_id ? ["  ·  trace ", traceLink(l.trace_id)] : ""),
+    el("pre", {}, l.raw));
+}
+
+let summary = null;
+async function loadSummary() {
+  summary = await api("/api/summary");
+  const svcs = summary.services || [];
+  const s = $("#stats");
+  set(s, el("b", {}, fmt(summary.lines)), " lines in ", el("b", {}, fmt(summary.patterns)), " patterns",
+    svcs.length > 1 ? [" from ", el("b", {}, svcs.length), " services"] : "",
+    summary.last && !summary.last.startsWith("0001") ? " · last line " + ago(summary.last) : "");
+  const sel = $("#service"), cur = sel.value;
+  set(sel, el("option", { value: "" }, "All services"),
+    ...svcs.filter(x => x.name).map(x => el("option", { value: x.name }, `${x.name} (${fmt(x.lines)})`)));
+  sel.value = cur;
+  sel.style.display = svcs.length > 1 ? "" : "none";
+  $("#n-errors").textContent = summary.error_patterns ? summary.error_patterns : "";
+}
+
+async function renderPatterns(errorsOnly) {
+  const main = $("#main");
+  const q = [svcParam(), errorsOnly ? "errors=1" : "", state.filter ? "q=" + encodeURIComponent(state.filter) : ""].filter(Boolean).join("&");
+  const ps = await api("/api/patterns?" + q);
+  const total = ps.reduce((a, p) => a + p.count, 0) || 1;
+  const max = Math.max(1, ...ps.map(p => p.count));
+  const multi = (summary.services || []).length > 1 && !state.service;
+  const filter = el("input", { type: "text", placeholder: "Filter patterns…", value: state.filter,
+    oninput: e => { state.filter = e.target.value; clearTimeout(filter.t); filter.t = setTimeout(render, 200); } });
+  const tbody = el("tbody");
+  for (const p of ps) {
+    const row = el("tr", { class: "p", onclick: () => toggle(p, row) },
+      el("td", { class: "num count" }, el("div", { class: "barfill", style: `width:${(100 * p.count / max).toFixed(1)}%` }), el("span", {}, fmt(p.count))),
+      el("td", { class: "num when" }, pct(p.count, total)),
+      el("td", {}, el("span", { class: "lvl " + (p.level || "") }, p.level || "—")),
+      multi ? el("td", {}, svcChip(p.service)) : null,
+      el("td", {}, tmpl(p.template), p.new ? el("span", { class: "new" }, "NEW") : null),
+      el("td", { class: "when" }, ago(p.last_seen)));
+    tbody.append(row);
+    if (state.open.has(p.id)) toggle(p, row, true);
+  }
+  set(main, 
+    el("div", { class: "toolbar" }, filter,
+      el("span", { class: "hint" }, errorsOnly ? "Error patterns, most recent first. Click one for its lines." : "Click a pattern for its values and latest lines.")),
+    ps.length ? el("table", {},
+      el("thead", {}, el("tr", {}, el("th", { class: "num" }, "Count"), el("th", { class: "num" }, "Share"), el("th", {}, "Level"),
+        multi ? el("th", {}, "Service") : null, el("th", {}, "Pattern"), el("th", {}, "Last"))),
+      tbody) : el("div", { class: "empty" }, errorsOnly ? "No errors." : "No patterns yet. Run quell watch or quell import."));
+}
+
+async function toggle(p, row, reopen) {
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains("detail")) { if (!reopen) { next.remove(); state.open.delete(p.id); } return; }
+  state.open.add(p.id);
+  const cols = row.children.length;
+  const box = el("div", { class: "detail-box" },
+    el("div", {}, el("h4", {}, "Values"),
+      p.breakdown && p.breakdown.length ? el("pre", {}, p.breakdown.join("\n")) : el("div", { class: "hint" }, "No changing values."),
+      el("h4", {}, "Seen"), el("div", { class: "hint" }, `first ${ago(p.first_seen)}, last ${ago(p.last_seen)}`),
+      p.traces ? el("div", { class: "hint" }, `${fmt(p.traces)} requests, ${(p.count / p.traces).toFixed(1)} per request`) : null,
+      p.logger ? el("div", { class: "hint" }, "logger " + p.logger) : null),
+    el("div", {}, el("h4", {}, "Latest lines"), el("div", { class: "hint" }, "loading…")));
+  row.after(el("tr", { class: "detail" }, el("td", { colspan: cols }, box)));
+  try {
+    const ls = await api(`/api/patterns/${p.id}/lines?limit=8`);
+    set(box.lastChild, el("h4", {}, "Latest lines"),
+      ls.length ? ls.map(l => rawLine(l)) : el("div", { class: "hint" }, "Raw lines are no longer kept for this pattern."));
+  } catch (e) { box.lastChild.append(el("div", { class: "error-box" }, e.message)); }
+}
+
+async function renderNoise() {
+  const r = await api("/api/noise?" + svcParam());
+  const main = $("#main");
+  const cards = el("div", { class: "cards" },
+    el("div", { class: "card" }, el("div", { class: "big" }, pct(r.cut_lines, r.lines) || "0%"), el("div", { class: "sub" }, `${fmt(r.cut_lines)} lines to cut with no information lost (duplicates, per-item lines)`)),
+    el("div", { class: "card" }, el("div", { class: "big" }, pct(r.demote_lines, r.lines) || "0%"), el("div", { class: "sub" }, `${fmt(r.demote_lines)} more by moving high-volume lines to DEBUG or sampling them`)),
+    ...(r.services || []).map(s => el("div", { class: "card" }, svcChip(s.service || "(unnamed)"),
+      el("div", { class: "sub", style: "margin-top:6px" }, `${fmt(s.lines)} lines · cut ${pct(s.cut_lines, s.lines)} · demote ${pct(s.demote_lines, s.lines)}`))));
+  const list = r.findings.map((f, i) => el("div", { class: "finding" },
+    el("div", { class: "head" }, el("span", { class: "title" }, `${i + 1}. ${f.title}`), f.service && !state.service ? svcChip(f.service) : null,
+      el("span", { class: "save" }, `saves ${fmt(f.save_lines)} lines (${pct(f.save_lines, r.lines)})`)),
+    f.templates.map((t, j) => el("div", {}, el("span", { class: "when" }, fmt(f.counts[j]) + "×  "), tmpl(t))),
+    el("div", { class: "why" }, f.why), el("div", { class: "fix" }, f.fix)));
+  set(main, 
+    el("div", { class: "toolbar" }, el("span", { class: "hint" }, `${fmt(r.lines)} lines analysed. To change the code: quell fix --repo <checkout> (add --pr for a pull request).`)),
+    cards, list.length ? list : el("div", { class: "empty" }, "No noise found."));
+}
+
+function openTrace(id) { state.trace = id; setTab("trace"); }
+
+async function renderTrace() {
+  const main = $("#main");
+  const input = el("input", { type: "text", placeholder: "Trace or request ID", value: state.trace,
+    onkeydown: e => { if (e.key === "Enter") { state.trace = e.target.value.trim(); render(); } } });
+  set(main, el("div", { class: "toolbar" }, input,
+    el("span", { class: "hint" }, "Every kept line of one request, from all services, oldest first. Click a trace ID anywhere to open it here.")));
+  if (!state.trace) return;
+  const ls = await api("/api/trace/" + encodeURIComponent(state.trace));
+  ls.sort((a, b) => new Date(a.seen) - new Date(b.seen));
+  if (!ls.length) { main.append(el("div", { class: "empty" }, "No kept lines carry this trace ID.")); return; }
+  const t0 = new Date(ls[0].seen);
+  const order = [...new Set(ls.map(l => l.service))].filter(Boolean);
+  const span = new Date(ls[ls.length - 1].seen) - t0;
+  main.append(el("div", { class: "hint", style: "margin-bottom:8px" }, `${ls.length} lines over ${span} ms`, order.length ? ` · ${order.join(" → ")}` : ""),
+    el("div", { class: "timeline" }, ls.map(l => {
+      const off = new Date(l.seen) - t0;
+      const bad = /\b(ERROR|FATAL|Exception|panic)\b/.test(l.raw), warn = /\bWARN/.test(l.raw);
+      return el("div", { class: "row" },
+        el("div", { class: "off" }, "+" + (off < 1000 ? off + "ms" : (off / 1000).toFixed(2) + "s")),
+        el("div", {}, svcChip(l.service) || el("span", { class: "hint" }, "—")),
+        el("pre", { style: bad ? "color:var(--err)" : warn ? "color:var(--warn)" : "" }, l.raw));
+    })));
+}
+
+async function renderSearch() {
+  const main = $("#main");
+  const input = el("input", { type: "text", placeholder: "Text in the raw lines (a request ID, an email…)", value: state.search,
+    onkeydown: e => { if (e.key === "Enter") { state.search = e.target.value.trim(); render(); } } });
+  set(main, el("div", { class: "toolbar" }, input, el("span", { class: "hint" }, "Newest first, up to 100 lines.")));
+  if (state.search.length < 3) return;
+  const ls = await api("/api/search?q=" + encodeURIComponent(state.search));
+  main.append(ls.length ? el("div", {}, ls.map(l => rawLine(l, true))) : el("div", { class: "empty" }, "No kept line contains that."));
+}
+
+async function render() {
+  const main = $("#main");
+  try {
+    await loadSummary();
+    if (state.tab === "patterns") await renderPatterns(false);
+    else if (state.tab === "errors") await renderPatterns(true);
+    else if (state.tab === "noise") await renderNoise();
+    else if (state.tab === "trace") await renderTrace();
+    else await renderSearch();
+  } catch (e) {
+    set(main, el("div", { class: "error-box" }, "Could not load: " + e.message));
+  }
+}
+
+function setTab(t) {
+  state.tab = t;
+  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === t);
+  const want = "#" + (t === "trace" && state.trace ? "trace=" + encodeURIComponent(state.trace) : t);
+  if (location.hash !== want) history.replaceState(null, "", want);
+  render();
+}
+
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); });
+$("#service").addEventListener("change", e => { state.service = e.target.value; state.open.clear(); render(); });
+let timer = null;
+$("#live").addEventListener("change", e => {
+  clearInterval(timer);
+  if (e.target.checked) timer = setInterval(() => { if (state.tab !== "trace" && state.tab !== "search" && document.activeElement.tagName !== "INPUT") render(); }, 5000);
+});
+// The address keeps the tab (and trace), so a link or the back button
+// opens the same view.
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  let tab = "patterns", trace = state.trace;
+  if (h.startsWith("trace=")) { tab = "trace"; trace = h.slice(6); }
+  else if (["patterns", "errors", "noise", "trace", "search"].includes(h)) tab = h;
+  if (tab === state.tab && trace === state.trace && route.done) return;
+  route.done = true;
+  state.trace = trace;
+  setTab(tab);
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

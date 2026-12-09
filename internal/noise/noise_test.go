@@ -1,6 +1,7 @@
 package noise
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -130,4 +131,36 @@ func TestVolumeIsPerService(t *testing.T) {
 		}
 	}
 	t.Fatalf("small's line not flagged (it is under 2%% of all lines, but all of small's): %+v", r.Findings)
+}
+
+func TestSampleLinesThatCarryIDs(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 3000; i++ {
+		fmt.Fprintf(&b, "INFO payment captured for order %d\n", 100000+i)
+		fmt.Fprintf(&b, "INFO cache warm region=ap-south-%d\n", i%2)
+		if i%10 == 0 {
+			fmt.Fprintf(&b, "INFO nightly job %d step done\n", i)
+		}
+	}
+	// A pattern with any WARN among its lines is never touched.
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(&b, "INFO POST /orders 201 %dms\n", i)
+	}
+	b.WriteString("WARN POST /orders 502 31ms\n")
+	r := analyze(t, b.String())
+	var sampled, demoted bool
+	for _, f := range r.Findings {
+		tmpl := f.Patterns[0].Template
+		switch {
+		case strings.Contains(tmpl, "payment captured"):
+			sampled = f.SampleOneIn > 0 && f.Save == 3000-3000/f.SampleOneIn && strings.Contains(f.Fix, "log 1 in")
+		case strings.Contains(tmpl, "cache warm"):
+			demoted = f.SampleOneIn == 0 && strings.Contains(f.Fix, "DEBUG")
+		case strings.Contains(tmpl, "POST"):
+			t.Errorf("pattern with a WARN line flagged: %+v", f)
+		}
+	}
+	if !sampled || !demoted {
+		t.Errorf("sampled=%v demoted=%v: %+v", sampled, demoted, r.Findings)
+	}
 }
