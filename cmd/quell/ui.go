@@ -22,8 +22,10 @@ func runUI(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	dbPath := fs.String("db-path", store.DefaultPath, "database written by quell watch or quell import")
 	addr := fs.String("addr", "127.0.0.1:7777", "address to listen on (keep it on localhost: logs can hold anything)")
+	since := sinceFlag(fs)
+	follow := fs.Duration("follow", 0, "keep reading new files from the paths given this often, such as 1m")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell ui [flags] [file or folder ...]")
+		fmt.Fprintln(stderr, "Usage: quell ui [flags] [file, folder or s3://bucket/prefix ...]")
 		fmt.Fprintln(stderr, "Serves a local web page with patterns, errors, noise and traces from the database.")
 		fmt.Fprintln(stderr, "Files or folders given are imported first. Run quell watch alongside it to see new lines.")
 		fs.PrintDefaults()
@@ -39,12 +41,20 @@ func runUI(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	defer st.Close()
+	from, err := parseSince(*since)
+	if err != nil {
+		return err
+	}
+	opt := watch.ImportOptions{Paths: fs.Args(), Store: st, Out: stderr, Since: from}
 	if fs.NArg() > 0 {
-		res, err := watch.Import(ctx, watch.ImportOptions{Paths: fs.Args(), Store: st, Out: stderr})
+		res, err := watch.Import(ctx, opt)
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(stderr, "quell: imported %s records\n", commas(res.Read))
+		if *follow > 0 {
+			go followImports(ctx, opt, *follow, stderr)
+		}
 	}
 
 	ln, err := net.Listen("tcp", *addr)

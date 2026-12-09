@@ -24,6 +24,7 @@ import (
 	"github.com/garimatanejaa/quell/internal/noise"
 	"github.com/garimatanejaa/quell/internal/patterns"
 	"github.com/garimatanejaa/quell/internal/query"
+	"github.com/garimatanejaa/quell/internal/s3src"
 	"github.com/garimatanejaa/quell/internal/store"
 	"github.com/garimatanejaa/quell/internal/watch"
 )
@@ -35,7 +36,7 @@ const usage = `Quell turns noisy logs into a short list of patterns.
 
 Usage:
   quell watch [flags] file ...        follow log files and save their patterns
-  quell import [flags] path ...       read finished logs (folders, .gz exports) into the database
+  quell import [flags] path ...       read finished logs (folders, .gz exports, s3://) into the database
   quell patterns [flags] [path ...]   group log lines into patterns
   quell noise [flags] [path ...]      find log lines worth removing, and the code that writes them
   quell fix [flags] [path ...]        change the code that writes noisy lines (diff, branch or PR)
@@ -48,6 +49,7 @@ Examples:
   quell watch logs/app.log            follow a file; Ctrl-C to stop
   quell patterns --db                 show what watch has saved
   quell import s3-export/             load a folder of .gz exports for quell mcp
+  quell ui --since 1h --follow 1m s3://my-logs/catalyst/   look at the last hour in S3, live
   quell noise --repo . app.log        what to cut from the logs, with file:line
   quell fix app.log | git apply       apply the suggested changes
   quell fix --pr app.log              open a pull request, one commit per finding
@@ -117,8 +119,9 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 	db := fs.Bool("db", false, "show the patterns saved by quell watch instead of reading logs")
 	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
 	service := fs.String("service", "", "only this service's patterns")
+	since := sinceFlag(fs)
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell patterns [flags] [file or folder ...]")
+		fmt.Fprintln(stderr, "Usage: quell patterns [flags] [file, folder or s3://bucket/prefix ...]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -146,7 +149,11 @@ func runPatterns(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 		cfg := drain.DefaultConfig()
 		cfg.SimThreshold = *sim
 		a := patterns.New(cfg)
-		if err := readAll(a, fs.Args(), stdin); err != nil {
+		from, err := parseSince(*since)
+		if err != nil {
+			return err
+		}
+		if err := readAll(a, fs.Args(), stdin, from); err != nil {
 			return err
 		}
 		all, lines = a.Patterns(), a.Total()
@@ -246,7 +253,7 @@ func loadSaved(path string) ([]patterns.Pattern, error) {
 
 // loadPatterns groups the named log files (stdin when none), or loads
 // what quell watch saved when db is set.
-func loadPatterns(db bool, dbPath string, files []string, stdin io.Reader) ([]*patterns.Pattern, error) {
+func loadPatterns(db bool, dbPath string, files []string, stdin io.Reader, since time.Time) ([]*patterns.Pattern, error) {
 	if db {
 		saved, err := loadSaved(dbPath)
 		if err != nil {
@@ -259,7 +266,7 @@ func loadPatterns(db bool, dbPath string, files []string, stdin io.Reader) ([]*p
 		return ps, nil
 	}
 	a := patterns.New(drain.DefaultConfig())
-	if err := readAll(a, files, stdin); err != nil {
+	if err := readAll(a, files, stdin, since); err != nil {
 		return nil, err
 	}
 	return a.Patterns(), nil
@@ -274,8 +281,9 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	dbPath := fs.String("db-path", store.DefaultPath, "database used with --db")
 	asJSON := fs.Bool("json", false, "print JSON instead of text")
 	service := fs.String("service", "", "only this service's findings")
+	since := sinceFlag(fs)
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell noise [flags] [file or folder ...]")
+		fmt.Fprintln(stderr, "Usage: quell noise [flags] [file, folder or s3://bucket/prefix ...]")
 		fmt.Fprintln(stderr, "Finds log patterns that cost lines without telling you anything new.")
 		fs.PrintDefaults()
 	}
@@ -286,7 +294,11 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin)
+	from, err := parseSince(*since)
+	if err != nil {
+		return err
+	}
+	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin, from)
 	if err != nil {
 		return err
 	}
@@ -434,16 +446,20 @@ func runMCP(ctx context.Context, args []string, stderr io.Writer) error {
 	return mcpserver.Serve(ctx, svc, version)
 }
 
-// runImport reads finished log files (exports, dumps) into the database.
+// runImport reads finished log files (exports, dumps, S3) into the
+// database, and with --follow keeps reading new ones as they land.
 func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dbPath := fs.String("db-path", store.DefaultPath, "where to save patterns")
 	keepLines := fs.Int("keep-lines", watch.DefaultKeepLines, "most raw lines to keep per service")
+	since := sinceFlag(fs)
+	follow := fs.Duration("follow", 0, "keep checking for new files this often, such as 1m (for exports that keep arriving)")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: quell import [flags] file-or-folder ...")
-		fmt.Fprintln(stderr, "Reads finished log files, such as S3 or CloudWatch exports (.gz included), into the database")
-		fmt.Fprintln(stderr, "so quell mcp can answer from them. Files already imported are skipped.")
+		fmt.Fprintln(stderr, "Usage: quell import [flags] file, folder or s3://bucket/prefix ...")
+		fmt.Fprintln(stderr, "Reads finished logs, such as S3 or CloudWatch exports (.gz included), into the database")
+		fmt.Fprintln(stderr, "so quell mcp and quell ui can answer from them. Files already imported are skipped.")
+		fmt.Fprintln(stderr, "s3:// paths are read with the AWS CLI, signed in as you normally are.")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -454,14 +470,19 @@ func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() == 0 {
 		fs.Usage()
-		return errors.New("give at least one file or folder to import")
+		return errors.New("give at least one file, folder or s3:// path to import")
+	}
+	from, err := parseSince(*since)
+	if err != nil {
+		return err
 	}
 	st, err := store.Open(*dbPath)
 	if err != nil {
 		return err
 	}
 	defer st.Close()
-	res, err := watch.Import(ctx, watch.ImportOptions{Paths: fs.Args(), Store: st, Out: stderr, KeepLines: *keepLines})
+	opt := watch.ImportOptions{Paths: fs.Args(), Store: st, Out: stderr, KeepLines: *keepLines, Since: from}
+	res, err := watch.Import(ctx, opt)
 	if res != nil {
 		all := res.Analyzer.Patterns()
 		fmt.Fprintf(stdout, "quell: imported %s records into %s; %d patterns in all.\n", commas(res.Read), *dbPath, len(all))
@@ -469,7 +490,40 @@ func runImport(ctx context.Context, args []string, stdout, stderr io.Writer) err
 			fmt.Fprintf(stdout, "services: %s\n", serviceList(svcs))
 		}
 	}
-	return err
+	if err != nil || *follow <= 0 {
+		return err
+	}
+	fmt.Fprintf(stdout, "quell: checking for new files every %s (Ctrl-C to stop)\n", *follow)
+	return followImports(ctx, opt, *follow, stdout)
+}
+
+// followImports imports again every interval, until ctx ends. Files
+// already imported are skipped, so each round reads only what arrived.
+func followImports(ctx context.Context, opt watch.ImportOptions, every time.Duration, out io.Writer) error {
+	quiet := opt
+	quiet.Out = nil
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+		res, err := watch.Import(ctx, quiet)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			// A failed round (an expired sign-in, the network) is reported
+			// and tried again next time.
+			fmt.Fprintf(out, "quell: %s: %v\n", time.Now().Format("15:04:05"), err)
+			continue
+		}
+		if res.Files > 0 {
+			fmt.Fprintf(out, "quell: %s: read %d new files, %s records\n", time.Now().Format("15:04:05"), res.Files, commas(res.Read))
+		}
+	}
 }
 
 func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -531,18 +585,54 @@ func runWatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 }
 
 // readAll groups the named files into a: folders are read file by file
-// (S3 and CloudWatch exports), gzipped files are unpacked, and "-" or no
-// names at all mean standard input.
-func readAll(a *patterns.Analyzer, names []string, stdin io.Reader) error {
+// (S3 and CloudWatch exports), gzipped files are unpacked, s3:// paths are
+// read straight from S3 (only objects written since since, when set), and
+// "-" or no names at all mean standard input.
+func readAll(a *patterns.Analyzer, names []string, stdin io.Reader, since time.Time) error {
 	if len(names) == 0 {
 		names = []string{"-"}
 	}
-	files, err := ingest.Expand(names)
+	b := a.NewBatch()
+	defer b.Flush()
+	read := func(name string, rc io.ReadCloser) error {
+		err := ingest.Read(rc, func(r ingest.Record) {
+			r.Source = name
+			b.Add(r)
+		})
+		rc.Close()
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", displayName(name), err)
+		}
+		return nil
+	}
+	var local []string
+	for _, name := range names {
+		if !s3src.IsURL(name) {
+			local = append(local, name)
+			continue
+		}
+		objs, err := s3src.List(context.Background(), name, since)
+		if err != nil {
+			return err
+		}
+		if len(objs) == 0 {
+			return fmt.Errorf("nothing under %s%s", name, sinceNote(since))
+		}
+		err = s3src.Fetch(context.Background(), objs, 8, func(o s3src.Object, data []byte) error {
+			rc, err := ingest.Unpack(s3src.Reader(data))
+			if err != nil {
+				return fmt.Errorf("%s: %w", o.URL(), err)
+			}
+			return read(o.URL(), rc)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	files, err := ingest.Expand(local)
 	if err != nil {
 		return err
 	}
-	b := a.NewBatch()
-	defer b.Flush()
 	for _, name := range files {
 		var rc io.ReadCloser
 		if name == "-" {
@@ -553,17 +643,30 @@ func readAll(a *patterns.Analyzer, names []string, stdin io.Reader) error {
 		if err != nil {
 			return fmt.Errorf("reading %s: %w", displayName(name), err)
 		}
-		src := name
-		err = ingest.Read(rc, func(r ingest.Record) {
-			r.Source = src
-			b.Add(r)
-		})
-		rc.Close()
-		if err != nil {
-			return fmt.Errorf("reading %s: %w", displayName(name), err)
+		if err := read(name, rc); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func sinceNote(since time.Time) string {
+	if since.IsZero() {
+		return ""
+	}
+	return " written since " + since.Local().Format("Jan 2 15:04")
+}
+
+// sinceFlag adds --since, which limits s3:// paths to recent objects.
+func sinceFlag(fs *flag.FlagSet) *string {
+	return fs.String("since", "", "for s3:// paths: only objects written since then, such as 30m, 2h, 14:05 or an RFC 3339 time")
+}
+
+func parseSince(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	return query.ParseSince(s, time.Now())
 }
 
 func displayName(name string) string {
