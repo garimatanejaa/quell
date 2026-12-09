@@ -34,6 +34,7 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 	pr := fs.Bool("pr", false, "like --branch, then push it and open a pull request with gh")
 	name := fs.String("name", "", "branch name for --branch and --pr (default quell/fix-logs-<time>)")
 	asJSON := fs.Bool("json", false, "print the plan as JSON instead of a diff")
+	check := fs.String("check", "", "with --branch or --pr: a command that must keep passing, such as \"go build ./... && go test ./...\";\nchanges that break it are dropped")
 	service := fs.String("service", "", "the service this repository builds, when the logs come from several (default: the folder's name)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell fix [flags] [file or folder ...]")
@@ -64,7 +65,10 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 		br = fix.BranchName(time.Now())
 	}
 	o := fixOut{stdout: stdout, stderr: stderr, run: run, opt: fix.Options{Demote: *demote},
-		branch: *branch || *pr, pr: *pr, name: br, json: *asJSON}
+		branch: *branch || *pr, pr: *pr, name: br, json: *asJSON, check: *check}
+	if *check != "" && !o.branch {
+		return errors.New("--check needs --branch or --pr: it runs on the new branch, never on your working copy")
+	}
 
 	if *repos == "" {
 		svc, err := pickService(ps, *service, *repo)
@@ -130,6 +134,8 @@ type fixOut struct {
 	branch, pr     bool
 	name           string
 	json           bool
+	// check is a shell command each change must keep passing.
+	check string
 }
 
 // fixRepo plans and makes the changes for one repository. It returns the
@@ -159,11 +165,27 @@ func (o fixOut) fixRepo(repo string, rep noise.Report) (string, error) {
 		fmt.Fprintln(o.stderr, "\nApply with: quell fix ... | git apply   or open a pull request with --pr")
 		return "", nil
 	}
-	base, err := fix.Branch(o.run, repo, o.name, plan.Changes)
+	if o.check != "" {
+		fmt.Fprintf(o.stderr, "\nChecking the changes with: %s\n", o.check)
+	}
+	base, kept, dropped, err := fix.Branch(o.run, repo, o.name, plan.Changes, o.check)
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(o.stderr, "\nCommitted %s on branch %s (from %s).\n", plural(len(plan.Changes), "change"), o.name, base)
+	for _, d := range dropped {
+		fmt.Fprintf(o.stderr, "  dropped %s: %s\n", d.Where, d.Reason)
+	}
+	plan.Changes = kept
+	plan.Skipped = append(plan.Skipped, dropped...)
+	if len(kept) == 0 {
+		// Nothing survived the check: leave the repository as it was.
+		if _, err := o.run(repo, "", "git", "checkout", "-q", base); err == nil {
+			o.run(repo, "", "git", "branch", "-q", "-D", o.name)
+		}
+		fmt.Fprintln(o.stderr, "Every change broke the check; nothing committed.")
+		return "", nil
+	}
+	fmt.Fprintf(o.stderr, "\nCommitted %s on branch %s (from %s).\n", plural(len(kept), "change"), o.name, base)
 	if !o.pr {
 		fmt.Fprintf(o.stderr, "Review with: git -C %s log -p %s..%s\n", repo, base, o.name)
 		return "", nil
