@@ -148,10 +148,12 @@ quell import s3-export/                         # save them for quell mcp (and q
 quell ui                                        # look at them in the browser: http://localhost:7777
 ```
 
-Or skip the download and read S3 directly (needs the AWS CLI, signed in):
+Or skip the download and read S3 directly (needs the AWS CLI, signed in). When the bucket keeps logs in date and hour folders, such as `logs/2026-12-09/00/booking-service/`, write the path with `{date}` and `{hour}` (UTC) and Quell lists only the folders `--since` covers:
 
 ```sh
-quell patterns --since 1h s3://my-log-bucket/catalyst/            # the last hour, grouped
+quell patterns --since 1h 's3://my-logs/logs/{date}/{hour}/booking-service/'   # the last hour, one service
+quell patterns --since 1h 's3://my-logs/logs/{date}/{hour}/'                   # every service
+quell patterns --since 1h s3://my-log-bucket/catalyst/            # a plain prefix works too
 quell noise --since 1h s3://my-log-bucket/catalyst/
 quell ui --since 2h --follow 1m s3://my-log-bucket/catalyst/      # a live page over S3
 quell import --since 2h --follow 1m s3://my-log-bucket/catalyst/  # keep quell mcp up to date for Claude Code

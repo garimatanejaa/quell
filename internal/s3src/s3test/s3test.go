@@ -12,7 +12,9 @@ import (
 )
 
 // FakeCLI installs a fake aws command serving files from dir as bucket
-// "logs", It answers the two calls Quell makes.
+// "logs". Objects under logs/ are dated by their file's time; others by
+// the first two digits in their key (catalyst/20/x.gz is 00:20 on Dec 9).
+// It answers the two calls Quell makes.
 func FakeCLI(t *testing.T, dir string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -29,7 +31,11 @@ if [ "$1" = "s3api" ]; then
   for f in $(cd "$root" && find . -type f | sed 's#^\./##' | sort); do
     case "$f" in "$prefix"*) ;; *) continue ;; esac
     size=$(wc -c < "$root/$f" | tr -d ' ')
-    printf '%s{"Key":"%s","Size":%s,"LastModified":"2026-12-09T00:%s:00+00:00"}' "$sep" "$f" "$size" "$(echo "$f" | sed 's/[^0-9]//g' | cut -c1-2)"
+    case "$f" in
+      logs/*) mod=$(date -u -r "$root/$f" +%Y-%m-%dT%H:%M:%S+00:00) ;;
+      *) mod="2026-12-09T00:$(echo "$f" | sed 's/[^0-9]//g' | cut -c1-2):00+00:00" ;;
+    esac
+    printf '%s{"Key":"%s","Size":%s,"LastModified":"%s"}' "$sep" "$f" "$size" "$mod"
     sep=","
   done
   printf ']'

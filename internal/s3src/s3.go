@@ -51,7 +51,85 @@ func Split(url string) (bucket, prefix string, err error) {
 
 // List returns the objects under url, oldest first, keeping only those
 // written at or after since (zero keeps all).
+//
+// url may name time folders with placeholders, for buckets laid out by
+// date and hour (logs/2026-12-09/00/booking-service/):
+//
+//	s3://bucket/logs/{date}/{hour}/booking-service/
+//
+// {date} is 2006-01-02, {hour} 00-23, and {yyyy}, {mm}, {dd} the parts of
+// a date, all in UTC. Only the folders from since up to now are listed,
+// so a bucket with years of logs costs no more than the hours asked for.
 func List(ctx context.Context, url string, since time.Time) ([]Object, error) {
+	prefixes, err := Expand(url, since, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	var all []Object
+	for _, p := range prefixes {
+		objs, err := listPrefix(ctx, p, since)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, objs...)
+	}
+	sortObjects(all)
+	return all, nil
+}
+
+var placeholders = []string{"{date}", "{hour}", "{yyyy}", "{mm}", "{dd}"}
+
+// HasTime reports whether url names time folders with placeholders.
+func HasTime(url string) bool {
+	for _, p := range placeholders {
+		if strings.Contains(url, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Expand turns a url with time placeholders into the prefixes for every
+// hour (or day, without {hour}) from since through until, in UTC.
+func Expand(url string, since, until time.Time) ([]string, error) {
+	if !HasTime(url) {
+		return []string{url}, nil
+	}
+	if since.IsZero() {
+		return nil, fmt.Errorf("%s has time folders in it: say how far back to read with --since (such as 1h)", url)
+	}
+	if until.Sub(since) > 31*24*time.Hour {
+		return nil, errors.New("--since reaches back more than 31 days; read fewer folders at a time")
+	}
+	step := time.Hour
+	if !strings.Contains(url, "{hour}") {
+		step = 24 * time.Hour
+	}
+	var out []string
+	seen := map[string]bool{}
+	for t := since.UTC().Truncate(step); !t.After(until.UTC()); t = t.Add(step) {
+		p := strings.NewReplacer(
+			"{date}", t.Format("2006-01-02"), "{hour}", t.Format("15"),
+			"{yyyy}", t.Format("2006"), "{mm}", t.Format("01"), "{dd}", t.Format("02"),
+		).Replace(url)
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func sortObjects(objs []Object) {
+	sort.SliceStable(objs, func(i, j int) bool {
+		if !objs[i].LastModified.Equal(objs[j].LastModified) {
+			return objs[i].LastModified.Before(objs[j].LastModified)
+		}
+		return objs[i].Key < objs[j].Key
+	})
+}
+
+func listPrefix(ctx context.Context, url string, since time.Time) ([]Object, error) {
 	bucket, prefix, err := Split(url)
 	if err != nil {
 		return nil, err
@@ -81,12 +159,6 @@ func List(ctx context.Context, url string, since time.Time) ([]Object, error) {
 		}
 		objs = append(objs, Object{Bucket: bucket, Key: it.Key, Size: it.Size, LastModified: it.LastModified})
 	}
-	sort.SliceStable(objs, func(i, j int) bool {
-		if !objs[i].LastModified.Equal(objs[j].LastModified) {
-			return objs[i].LastModified.Before(objs[j].LastModified)
-		}
-		return objs[i].Key < objs[j].Key
-	})
 	return objs, nil
 }
 
