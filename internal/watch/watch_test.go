@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/s3src/s3test"
 	"github.com/garimatanejaa/quell/internal/store"
 )
 
@@ -250,5 +251,26 @@ func TestImportFolderOnceWithServicesAndTraces(t *testing.T) {
 	res, err = Import(context.Background(), ImportOptions{Paths: []string{dir}, Store: m, Out: &out})
 	if err != nil || res.Read != 0 || len(m.lines) != 3 || !strings.Contains(out.String(), "already imported") {
 		t.Errorf("second import: read %d, %d lines, err %v\n%s", res.Read, len(m.lines), err, out.String())
+	}
+}
+
+func TestImportFromS3OnlyNewObjects(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) {
+		os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755)
+		os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
+	}
+	write("svc/10/a.log", `{"msg":"hello one","app":"svc"}`+"\n")
+	s3test.FakeCLI(t, dir)
+	m := newMemStore()
+	opt := ImportOptions{Paths: []string{"s3://logs/svc/"}, Store: m}
+	res, err := Import(context.Background(), opt)
+	if err != nil || res.Read != 1 || res.Files != 1 {
+		t.Fatalf("first: %+v %v", res, err)
+	}
+	write("svc/20/b.log", `{"msg":"hello two","app":"svc"}`+"\n")
+	res, err = Import(context.Background(), opt)
+	if err != nil || res.Read != 1 || res.Files != 1 || len(m.lines) != 2 || m.lines[1].Source != "s3://logs/svc/20/b.log" {
+		t.Fatalf("second: %+v %v lines=%d", res, err, len(m.lines))
 	}
 }

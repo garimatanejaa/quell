@@ -28,11 +28,35 @@ Early development. Working today:
 - `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines (including Kubernetes and Spring/logback formats), masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 - **Many services.** Each line gets a service name from its fields (`service`, `app`, `deployment_name`, Kubernetes labels, pod or container names, Fluent Bit tags), and each service's lines are grouped apart. `patterns`, `noise` and `fix` take `--service` to look at one, and so do the MCP tools. `quell fix` picks the service named like your repository's folder.
+- **Straight from S3.** Every command that reads logs takes `s3://bucket/prefix`, so there is nothing to download: Quell lists the objects, reads several at a time and unpacks them in memory. `--since 1h` keeps only the objects written in the last hour, and `--follow 1m` (on `import` and `ui`) keeps reading new ones as they land. It uses the AWS CLI, signed in however you normally are (`aws sso login`, `AWS_PROFILE`, a role), so Quell holds no AWS keys.
 - `quell import`: reads finished logs into the database, such as a folder of S3 or CloudWatch exports. Gzipped files are unpacked (by content, whatever their names). Importing the same folder again only reads new files. `patterns`, `noise` and `fix` read folders and `.gz` files directly too.
 - `quell ui`: a local web page with the same views for a person: patterns with their values and latest lines, errors, noise per service, a trace view that follows one request across services, and search. It reads what `quell watch` or `quell import` saved, refreshes live if you like, and only answers on localhost.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. A high-volume line that records something per event (an ID, an amount) gets a "log 1 in N" suggestion instead, so you keep examples to debug with. Lines with any warning or error among them are never flagged. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
 - `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`). With `--repos <folder>` it fixes every service at once, each in its own checkout, and `--clone <url>` fetches only the repositories that need a change. A duplicate that says something the kept line doesn't is listed for review instead of deleted. `--check "<command>"` runs your build or tests on the branch and drops any change that breaks them.
+
+## Results on real logs
+
+Production exports from Spring Boot services on Kubernetes (JSON lines shipped by Fluent Bit, gzipped). Token counts are estimates at about 4 characters per token.
+
+| | Run 1: bookings service, 26 min (Dec 7, 2026) | Run 2: hubs and slots service, 52 min (Dec 9, 2026) | Run 3: bookings service, 1 hour read straight from S3 (Dec 9, 2026) |
+|---|---|---|---|
+| Lines | 4,587 (two services) | 105,218 | 469,763 |
+| Raw exports, unpacked | 5.2 MB, ~1.3M tokens | 122.6 MB, ~30.6M tokens | not measured |
+| Just the log messages | 2.0 MB, ~500k tokens | 48.5 MB, ~12.1M tokens | not measured |
+| Quell's patterns | 109 patterns, 64 KB, ~16k tokens (81× smaller than the raw exports) | 239 patterns, 80 KB, ~20k tokens (1,540× smaller) | 655 patterns (717× fewer than lines) |
+| Time to group them | under a second | 2.4 s on 2 cores | 49 s, including fetching the hour from S3 |
+| Lines to cut with no information lost | 1,432 (31%) | 46,933 (45%) | 159,103 (34%) |
+| More by moving lines to DEBUG or sampling | 1,193 (26%) | none flagged | 65,412 (14%) |
+| Code found for each finding (`--repo`) | 14 of 15 right; the 15th wasn't in the checkout | not run yet | not run yet |
+| `quell fix` | 9 changes, 8 right, the diff applied cleanly; the wrong one (a duplicate that carried an extra field) is now listed for review instead | not run yet | not run yet |
+
+What the runs turned up, beyond the totals:
+
+- Run 2's raw logs don't fit in any model's context window; Quell's whole view fits in about a tenth of a 200k-token one, and an agent usually starts from a few thousand tokens of overview or errors.
+- Run 2's biggest finding was more than noise: one lookup ran about 21 times per request, and up to 1,764 times in a single request, once per item. That is a performance problem (one call per item where one batch call would do), found by reading the logs' shape.
+- Run 3 read an hour of one service straight from S3 with `--since 1h` (no download): 469,763 lines, of which only 21 were errors (20 from one failing downstream call). One per-item line was a fifth of the whole hour, written about 10 times per request.
+- Stack traces made Run 2's error patterns long (each kept ~60 framework frames). Trimming them to the application's own frames is next.
 
 ## Roadmap
 
@@ -123,6 +147,17 @@ quell noise s3-export/                          # findings per service, and call
 quell noise --service booking-service s3-export/
 quell import s3-export/                         # save them for quell mcp (and quell_trace)
 quell ui                                        # look at them in the browser: http://localhost:7777
+```
+
+Or skip the download and read S3 directly (needs the AWS CLI, signed in). When the bucket keeps logs in date and hour folders, such as `logs/2026-12-09/00/booking-service/`, write the path with `{date}` and `{hour}` (UTC) and Quell lists only the folders `--since` covers:
+
+```sh
+quell patterns --since 1h 's3://my-logs/logs/{date}/{hour}/booking-service/'   # the last hour, one service
+quell patterns --since 1h 's3://my-logs/logs/{date}/{hour}/'                   # every service
+quell patterns --since 1h s3://my-log-bucket/catalyst/            # a plain prefix works too
+quell noise --since 1h s3://my-log-bucket/catalyst/
+quell ui --since 2h --follow 1m s3://my-log-bucket/catalyst/      # a live page over S3
+quell import --since 2h --follow 1m s3://my-log-bucket/catalyst/  # keep quell mcp up to date for Claude Code
 ```
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it) and at most 200,000 per service (`--keep-lines`), so one chatty service can't push out the others; patterns and their counts are kept until you delete `.quell/`.

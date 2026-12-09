@@ -65,6 +65,8 @@ type Result struct {
 	Analyzer *patterns.Analyzer
 	// Read is the number of records read in this run.
 	Read int
+	// Files is how many files or objects Import read (not skipped).
+	Files int
 }
 
 type fileLine struct {
