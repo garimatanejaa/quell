@@ -53,7 +53,7 @@ func (s *Service) Noise(ctx context.Context, top int, service string) (string, e
 	fmt.Fprintf(&b, "Removing duplicates and loop lines would cut %s lines (%.0f%%) without losing information.\n",
 		commas(rep.Cut), pct(rep.Cut))
 	if rep.Demote > 0 {
-		fmt.Fprintf(&b, "Moving high-volume lines to DEBUG would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
+		fmt.Fprintf(&b, "Moving high-volume lines to DEBUG or sampling them would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
 	}
 	if s.Code == nil {
 		b.WriteString("\n" + noCodeNote + "\n")
