@@ -39,22 +39,23 @@ Early development. Working today:
 
 Production exports from Spring Boot services on Kubernetes (JSON lines shipped by Fluent Bit, gzipped). Token counts are estimates at about 4 characters per token.
 
-| | Run 1: bookings service, 26 min (Dec 7, 2026) | Run 2: hubs and slots service, 52 min (Dec 9, 2026) |
-|---|---|---|
-| Lines | 4,587 (two services) | 105,218 |
-| Raw exports, unpacked | 5.2 MB, ~1.3M tokens | 122.6 MB, ~30.6M tokens |
-| Just the log messages | 2.0 MB, ~500k tokens | 48.5 MB, ~12.1M tokens |
-| Quell's patterns | 109 patterns, 64 KB, ~16k tokens (81× smaller than the raw exports) | 239 patterns, 80 KB, ~20k tokens (1,540× smaller) |
-| Time to group them | under a second | 2.4 s on 2 cores |
-| Lines to cut with no information lost | 1,432 (31%) | 46,933 (45%) |
-| More by moving lines to DEBUG or sampling | 1,193 (26%) | none flagged |
-| Code found for each finding (`--repo`) | 14 of 15 right; the 15th wasn't in the checkout | not run yet |
-| `quell fix` | 9 changes, 8 right, the diff applied cleanly; the wrong one (a duplicate that carried an extra field) is now listed for review instead | not run yet |
+| | Run 1: bookings service, 26 min (Dec 7, 2026) | Run 2: hubs and slots service, 52 min (Dec 9, 2026) | Run 3: bookings service, 1 hour read straight from S3 (Dec 9, 2026) |
+|---|---|---|---|
+| Lines | 4,587 (two services) | 105,218 | 469,763 |
+| Raw exports, unpacked | 5.2 MB, ~1.3M tokens | 122.6 MB, ~30.6M tokens | not measured |
+| Just the log messages | 2.0 MB, ~500k tokens | 48.5 MB, ~12.1M tokens | not measured |
+| Quell's patterns | 109 patterns, 64 KB, ~16k tokens (81× smaller than the raw exports) | 239 patterns, 80 KB, ~20k tokens (1,540× smaller) | 655 patterns (717× fewer than lines) |
+| Time to group them | under a second | 2.4 s on 2 cores | 49 s, including fetching the hour from S3 |
+| Lines to cut with no information lost | 1,432 (31%) | 46,933 (45%) | 159,103 (34%) |
+| More by moving lines to DEBUG or sampling | 1,193 (26%) | none flagged | 65,412 (14%) |
+| Code found for each finding (`--repo`) | 14 of 15 right; the 15th wasn't in the checkout | not run yet | not run yet |
+| `quell fix` | 9 changes, 8 right, the diff applied cleanly; the wrong one (a duplicate that carried an extra field) is now listed for review instead | not run yet | not run yet |
 
 What the runs turned up, beyond the totals:
 
 - Run 2's raw logs don't fit in any model's context window; Quell's whole view fits in about a tenth of a 200k-token one, and an agent usually starts from a few thousand tokens of overview or errors.
 - Run 2's biggest finding was more than noise: one lookup ran about 21 times per request, and up to 1,764 times in a single request, once per item. That is a performance problem (one call per item where one batch call would do), found by reading the logs' shape.
+- Run 3 read an hour of one service straight from S3 with `--since 1h` (no download): 469,763 lines, of which only 21 were errors (20 from one failing downstream call). One per-item line was a fifth of the whole hour, written about 10 times per request.
 - Stack traces made Run 2's error patterns long (each kept ~60 framework frames). Trimming them to the application's own frames is next.
 
 ## Roadmap
