@@ -43,6 +43,10 @@ type Finding struct {
 	Service string `json:"service,omitempty"`
 	// Save is how many lines (in the analysed logs) the change removes.
 	Save int `json:"save_lines"`
+	// SampleOneIn, on a high-volume line that carries values worth
+	// keeping (IDs, amounts), suggests logging 1 in this many instead of
+	// moving it to DEBUG. Save then counts the lines sampling drops.
+	SampleOneIn int `json:"sample_one_in,omitempty"`
 	// Why explains the finding in one sentence; Fix says what to do.
 	Why string `json:"why"`
 	Fix string `json:"fix"`
@@ -55,6 +59,9 @@ type Options struct {
 	// VolumeShare is the share of all lines above which a pattern counts
 	// as high volume. Default 0.05 (5%).
 	VolumeShare float64
+	// SampleShare is the share of its service's lines a sampled pattern
+	// is brought down to. Zero means 1%.
+	SampleShare float64
 	// LoopPerRequest is how many times per request a pattern must appear
 	// to count as a loop. Default 3.
 	LoopPerRequest float64
@@ -63,6 +70,9 @@ type Options struct {
 func (o Options) withDefaults() Options {
 	if o.MinCount <= 0 {
 		o.MinCount = 10
+	}
+	if o.SampleShare <= 0 {
+		o.SampleShare = 0.01
 	}
 	if o.VolumeShare <= 0 {
 		o.VolumeShare = 0.05
@@ -116,8 +126,18 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 		return rep
 	}
 
+	// Only quiet lines are touched: a pattern with any warning or error
+	// among its lines (a 502 grouped with the 201s) is left alone.
 	quiet := func(p *patterns.Pattern) bool {
-		return !p.IsError && p.Level != "WARN" && p.Count >= opt.MinCount
+		if p.IsError || p.Level == "WARN" || p.Count < opt.MinCount {
+			return false
+		}
+		for lvl, n := range p.Levels {
+			if n > 0 && (lvl == "WARN" || lvl == "ERROR" || lvl == "FATAL") {
+				return false
+			}
+		}
+		return true
 	}
 
 	var fs []Finding
@@ -182,11 +202,22 @@ func Analyze(ps []*patterns.Pattern, opt Options) Report {
 			if len(perService) > 1 {
 				of = "the lines from " + name(p.Service)
 			}
-			fs = append(fs, Finding{
+			f := Finding{
 				Kind: HighVolume, Patterns: []*patterns.Pattern{p}, Save: p.Count,
 				Why: fmt.Sprintf("%.1f%% of %s come from this one pattern.", 100*share, of),
-				Fix: "If it isn't needed to debug production, log it at DEBUG; otherwise sample it.",
-			})
+				Fix: "Its fields take only a few different values, so the lines say little one by one: log it at DEBUG.",
+			}
+			if field := varyingField(p); field != "" {
+				// It records something per event (an ID, an amount): a
+				// sample keeps examples to debug with at a fraction of
+				// the volume.
+				n := sampleRate(p.Count, perService[p.Service], opt.SampleShare)
+				f.SampleOneIn = n
+				f.Save = p.Count - p.Count/n
+				f.Fix = fmt.Sprintf("It records %s per event, so keep examples: log 1 in %d (about %s lines instead of %s), or move it to DEBUG if nobody reads it.",
+					field, n, commas(p.Count/n), commas(p.Count))
+			}
+			fs = append(fs, f)
 		}
 	}
 
@@ -323,6 +354,40 @@ func Only(ps []*patterns.Pattern, service string) []*patterns.Pattern {
 	return out
 }
 
+// varyingField names a field of p whose values keep changing (such as an
+// ID), or "" when every field takes only a few values.
+func varyingField(p *patterns.Pattern) string {
+	for _, sl := range p.Slots {
+		if sl.Seen >= 20 && (sl.Other > 0 || len(sl.Values) >= 20) {
+			if sl.Name != "" && sl.Name != sl.Kind {
+				return sl.Name
+			}
+			return "a value"
+		}
+	}
+	return ""
+}
+
+// sampleRate picks a round "1 in N" that brings a pattern down to about
+// share of its service's lines.
+func sampleRate(count, total int, share float64) int {
+	want := float64(count) / (share * float64(total))
+	for _, n := range []int{2, 5, 10, 20, 50, 100, 200, 500, 1000} {
+		if float64(n) >= want {
+			return n
+		}
+	}
+	return 1000
+}
+
+func commas(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
 // Title is a short heading for a finding.
 func (f Finding) Title() string {
 	switch f.Kind {
@@ -334,6 +399,9 @@ func (f Finding) Title() string {
 	case PerRequestLoop:
 		return "Logged many times per request"
 	case HighVolume:
+		if f.SampleOneIn > 0 {
+			return "High-volume line: sample it"
+		}
 		return "High-volume line"
 	case ConstantField:
 		return "Field that never changes"

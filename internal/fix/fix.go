@@ -95,6 +95,18 @@ func Build(rep noise.Report, ix *codemap.Index, opt Options) Plan {
 
 	for _, f := range rep.Findings {
 		p := f.Patterns[0]
+		if f.Kind == noise.HighVolume && f.SampleOneIn > 0 {
+			// Worth keeping examples of: sampling is a person's call, and
+			// needs code Quell doesn't write for you.
+			locs := ix.Find(p.Template, p.Logger, 1)
+			where, lang := "", Other
+			if len(locs) > 0 {
+				where, lang = fmt.Sprintf("%s:%d", locs[0].File, locs[0].Line), language(locs[0].File)
+			}
+			plan.Review = append(plan.Review, Note{Finding: f, Template: p.Template, Where: where,
+				Reason: fmt.Sprintf("%s Keep it but log 1 in %d: %s", f.Why, f.SampleOneIn, SampleHint(lang, f.SampleOneIn))})
+			continue
+		}
 		if f.Kind == noise.HighVolume && !opt.Demote {
 			skip(f, "", "high-volume lines are only lowered to DEBUG with --demote")
 			continue
@@ -200,6 +212,23 @@ func At(f noise.Finding, total int, file string, lines []string, start int) (Cha
 		c.Body += fmt.Sprintf("\n\nSaves about %d lines (%.1f%%) in the analysed logs.", f.Save, 100*float64(f.Save)/float64(total))
 	}
 	return c, ""
+}
+
+// SampleHint shows how to log 1 in n lines in a language.
+func SampleHint(lang Lang, n int) string {
+	switch lang {
+	case Java:
+		return fmt.Sprintf("wrap the call in `if (ThreadLocalRandom.current().nextInt(%d) == 0) { ... }`", n)
+	case Python:
+		return fmt.Sprintf("wrap the call in `if random.randrange(%d) == 0:`", n)
+	case Go:
+		return fmt.Sprintf("wrap the call in `if rand.IntN(%d) == 0 { ... }` (math/rand/v2)", n)
+	case JS:
+		return fmt.Sprintf("wrap the call in `if (Math.random() < 1 / %d) { ... }`", n)
+	case Rust:
+		return fmt.Sprintf("wrap the call in `if rand::random::<u32>() %% %d == 0 { ... }`", n)
+	}
+	return fmt.Sprintf("log it only when a random number in [0, %d) is 0", n)
 }
 
 // ReviewPrefix starts the reason At gives for a change a person should

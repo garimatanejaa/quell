@@ -343,7 +343,7 @@ func runNoise(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fmt.Fprintf(stdout, "Removing duplicates and per-item loop lines would cut %s lines (%.0f%%) without losing information.\n",
 		commas(rep.Cut), pct(rep.Cut))
 	if rep.Demote > 0 {
-		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
+		fmt.Fprintf(stdout, "Moving high-volume lines to DEBUG or sampling them would cut %s more (%.0f%%).\n", commas(rep.Demote), pct(rep.Demote))
 	}
 	if len(rep.Services) > 1 {
 		fmt.Fprintln(stdout, "By service:")
