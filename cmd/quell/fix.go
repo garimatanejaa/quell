@@ -35,6 +35,7 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 	name := fs.String("name", "", "branch name for --branch and --pr (default quell/fix-logs-<time>)")
 	asJSON := fs.Bool("json", false, "print the plan as JSON instead of a diff")
 	check := fs.String("check", "", "with --branch or --pr: a command that must keep passing, such as \"go build ./... && go test ./...\";\nchanges that break it are dropped")
+	since := sinceFlag(fs)
 	service := fs.String("service", "", "the service this repository builds, when the logs come from several (default: the folder's name)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: quell fix [flags] [file or folder ...]")
@@ -49,7 +50,11 @@ func runFix(args []string, stdin io.Reader, stdout, stderr io.Writer, run fix.Ru
 		return err
 	}
 
-	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin)
+	from, err := parseSince(*since)
+	if err != nil {
+		return err
+	}
+	ps, err := loadPatterns(*db, *dbPath, fs.Args(), stdin, from)
 	if err != nil {
 		return err
 	}
