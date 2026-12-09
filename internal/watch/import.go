@@ -6,11 +6,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/garimatanejaa/quell/internal/drain"
 	"github.com/garimatanejaa/quell/internal/ingest"
 	"github.com/garimatanejaa/quell/internal/mask"
 	"github.com/garimatanejaa/quell/internal/patterns"
+	"github.com/garimatanejaa/quell/internal/s3src"
 	"github.com/garimatanejaa/quell/internal/store"
 )
 
@@ -25,6 +27,8 @@ type ImportOptions struct {
 	// KeepLines caps the raw lines kept per service. Zero means
 	// DefaultKeepLines.
 	KeepLines int
+	// Since limits s3:// paths to objects written at or after it.
+	Since time.Time
 }
 
 // importBatch is how many records are grouped and saved at once.
@@ -38,7 +42,15 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 	if opt.KeepLines <= 0 {
 		opt.KeepLines = DefaultKeepLines
 	}
-	files, err := ingest.Expand(opt.Paths)
+	var local, remote []string
+	for _, p := range opt.Paths {
+		if s3src.IsURL(p) {
+			remote = append(remote, p)
+		} else {
+			local = append(local, p)
+		}
+	}
+	files, err := ingest.Expand(local)
 	if err != nil {
 		return nil, err
 	}
@@ -76,12 +88,75 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 		return opt.Store.Save(context.Background(), b)
 	}
 
+	// readOne imports one file or object, unless it was imported before
+	// at the same size.
+	readOne := func(name, key string, size int64, open func() (io.ReadCloser, error)) error {
+		if pos, ok := done[key]; ok && pos.Offset == size {
+			if opt.Out != nil && !s3src.IsURL(key) {
+				fmt.Fprintf(opt.Out, "skipped %s (already imported)\n", name)
+			}
+			return nil
+		}
+		rc, err := open()
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		before := res.Read + len(recs)
+		var readErr error
+		j := ingest.NewJoiner(func(r ingest.Record) {
+			r.Source = key
+			recs = append(recs, r)
+			if len(recs) >= importBatch && readErr == nil {
+				readErr = save(nil)
+			}
+		})
+		err = ingest.ReadJoiner(rc, j)
+		rc.Close()
+		if err == nil {
+			err = readErr
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		// It counts as imported once its last records are saved.
+		if err := save(map[string]store.Position{key: {Offset: size, Line: j.Lines()}}); err != nil {
+			return err
+		}
+		done[key] = store.Position{Offset: size, Line: j.Lines()}
+		res.Files++
+		if opt.Out != nil {
+			fmt.Fprintf(opt.Out, "read %s: %s records\n", name, commas(res.Read-before))
+		}
+		return nil
+	}
+
+	for _, url := range remote {
+		objs, err := s3src.List(ctx, url, opt.Since)
+		if err != nil {
+			return res, err
+		}
+		var todo []s3src.Object
+		for _, o := range objs {
+			if pos, ok := done[o.URL()]; !ok || pos.Offset != o.Size {
+				todo = append(todo, o)
+			}
+		}
+		if opt.Out != nil && len(objs) > 0 {
+			fmt.Fprintf(opt.Out, "%s: %d objects, %d new\n", url, len(objs), len(todo))
+		}
+		err = s3src.Fetch(ctx, todo, 8, func(o s3src.Object, data []byte) error {
+			return readOne(o.Key, o.URL(), o.Size, func() (io.ReadCloser, error) { return ingest.Unpack(s3src.Reader(data)) })
+		})
+		if err != nil {
+			return res, err
+		}
+	}
 	for _, name := range files {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
 		if name == "-" {
-			return res, fmt.Errorf("import reads files and folders, not standard input")
+			return res, fmt.Errorf("import reads files, folders and s3:// paths, not standard input")
 		}
 		abs, err := filepath.Abs(name)
 		if err != nil {
@@ -91,41 +166,8 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 		if err != nil {
 			return res, err
 		}
-		if pos, ok := done[abs]; ok && pos.Offset == info.Size() {
-			if opt.Out != nil {
-				fmt.Fprintf(opt.Out, "skipped %s (already imported)\n", name)
-			}
-			continue
-		}
-		rc, err := ingest.Open(abs)
-		if err != nil {
-			return res, fmt.Errorf("%s: %w", name, err)
-		}
-		before := res.Read + len(recs)
-		lines := 0
-		var readErr error
-		j := ingest.NewJoiner(func(r ingest.Record) {
-			r.Source = abs
-			recs = append(recs, r)
-			if len(recs) >= importBatch && readErr == nil {
-				readErr = save(nil)
-			}
-		})
-		err = ingest.ReadJoiner(rc, j)
-		lines = j.Lines()
-		rc.Close()
-		if err == nil {
-			err = readErr
-		}
-		if err != nil {
-			return res, fmt.Errorf("%s: %w", name, err)
-		}
-		// The file counts as imported once its last records are saved.
-		if err := save(map[string]store.Position{abs: {Offset: info.Size(), Line: lines}}); err != nil {
+		if err := readOne(name, abs, info.Size(), func() (io.ReadCloser, error) { return ingest.Open(abs) }); err != nil {
 			return res, err
-		}
-		if opt.Out != nil {
-			fmt.Fprintf(opt.Out, "read %s: %s records\n", name, commas(res.Read-before))
 		}
 	}
 	if _, err := opt.Store.PruneEach(ctx, opt.KeepLines); err != nil {

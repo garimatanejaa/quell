@@ -28,6 +28,7 @@ Early development. Working today:
 - `quell patterns`: reads files or stdin, joins stack traces (Java, Python, Go, Node), reads plain text and JSON lines (including Kubernetes and Spring/logback formats), masks secrets, and groups lines into patterns with the [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf) algorithm.
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 - **Many services.** Each line gets a service name from its fields (`service`, `app`, `deployment_name`, Kubernetes labels, pod or container names, Fluent Bit tags), and each service's lines are grouped apart. `patterns`, `noise` and `fix` take `--service` to look at one, and so do the MCP tools. `quell fix` picks the service named like your repository's folder.
+- **Straight from S3.** Every command that reads logs takes `s3://bucket/prefix`, so there is nothing to download: Quell lists the objects, reads several at a time and unpacks them in memory. `--since 1h` keeps only the objects written in the last hour, and `--follow 1m` (on `import` and `ui`) keeps reading new ones as they land. It uses the AWS CLI, signed in however you normally are (`aws sso login`, `AWS_PROFILE`, a role), so Quell holds no AWS keys.
 - `quell import`: reads finished logs into the database, such as a folder of S3 or CloudWatch exports. Gzipped files are unpacked (by content, whatever their names). Importing the same folder again only reads new files. `patterns`, `noise` and `fix` read folders and `.gz` files directly too.
 - `quell ui`: a local web page with the same views for a person: patterns with their values and latest lines, errors, noise per service, a trace view that follows one request across services, and search. It reads what `quell watch` or `quell import` saved, refreshes live if you like, and only answers on localhost.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
@@ -145,6 +146,15 @@ quell noise s3-export/                          # findings per service, and call
 quell noise --service booking-service s3-export/
 quell import s3-export/                         # save them for quell mcp (and quell_trace)
 quell ui                                        # look at them in the browser: http://localhost:7777
+```
+
+Or skip the download and read S3 directly (needs the AWS CLI, signed in):
+
+```sh
+quell patterns --since 1h s3://my-log-bucket/catalyst/            # the last hour, grouped
+quell noise --since 1h s3://my-log-bucket/catalyst/
+quell ui --since 2h --follow 1m s3://my-log-bucket/catalyst/      # a live page over S3
+quell import --since 2h --follow 1m s3://my-log-bucket/catalyst/  # keep quell mcp up to date for Claude Code
 ```
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it) and at most 200,000 per service (`--keep-lines`), so one chatty service can't push out the others; patterns and their counts are kept until you delete `.quell/`.
