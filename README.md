@@ -34,6 +34,28 @@ Early development. Working today:
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. A high-volume line that records something per event (an ID, an amount) gets a "log 1 in N" suggestion instead, so you keep examples to debug with. Lines with any warning or error among them are never flagged. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
 - `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`). With `--repos <folder>` it fixes every service at once, each in its own checkout, and `--clone <url>` fetches only the repositories that need a change. A duplicate that says something the kept line doesn't is listed for review instead of deleted. `--check "<command>"` runs your build or tests on the branch and drops any change that breaks them.
 
+## Results on real logs
+
+Production exports from Spring Boot services on Kubernetes (JSON lines shipped by Fluent Bit, gzipped). Token counts are estimates at about 4 characters per token.
+
+| | Run 1: bookings service, 26 min (Dec 7, 2026) | Run 2: hubs and slots service, 52 min (Dec 9, 2026) |
+|---|---|---|
+| Lines | 4,587 (two services) | 105,218 |
+| Raw exports, unpacked | 5.2 MB, ~1.3M tokens | 122.6 MB, ~30.6M tokens |
+| Just the log messages | 2.0 MB, ~500k tokens | 48.5 MB, ~12.1M tokens |
+| Quell's patterns | 109 patterns, 64 KB, ~16k tokens (81× smaller than the raw exports) | 239 patterns, 80 KB, ~20k tokens (1,540× smaller) |
+| Time to group them | under a second | 2.4 s on 2 cores |
+| Lines to cut with no information lost | 1,432 (31%) | 46,933 (45%) |
+| More by moving lines to DEBUG or sampling | 1,193 (26%) | none flagged |
+| Code found for each finding (`--repo`) | 14 of 15 right; the 15th wasn't in the checkout | not run yet |
+| `quell fix` | 9 changes, 8 right, the diff applied cleanly; the wrong one (a duplicate that carried an extra field) is now listed for review instead | not run yet |
+
+What the runs turned up, beyond the totals:
+
+- Run 2's raw logs don't fit in any model's context window; Quell's whole view fits in about a tenth of a 200k-token one, and an agent usually starts from a few thousand tokens of overview or errors.
+- Run 2's biggest finding was more than noise: one lookup ran about 21 times per request, and up to 1,764 times in a single request, once per item. That is a performance problem (one call per item where one batch call would do), found by reading the logs' shape.
+- Stack traces made Run 2's error patterns long (each kept ~60 framework frames). Trimming them to the application's own frames is next.
+
 ## Roadmap
 
 Next: run the head-to-head test in [`bench/`](bench/README.md) (a bug planted in an hour of logs from five services; Claude Code with raw logs versus with Quell: tokens, turns, right cause) and publish the numbers, then run Quell on an hour of real logs from several services.
