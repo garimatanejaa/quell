@@ -39,6 +39,7 @@ Usage:
   quell patterns [flags] [path ...]   group log lines into patterns
   quell noise [flags] [path ...]      find log lines worth removing, and the code that writes them
   quell fix [flags] [path ...]        change the code that writes noisy lines (diff, branch or PR)
+  quell ui [flags] [path ...]         a local web page: patterns, errors, noise, traces
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
   quell help                          show this help
@@ -73,6 +74,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return runWatch(ctx, args[1:], stdout, stderr)
+	case "ui":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runUI(ctx, args[1:], stdout, stderr)
 	case "import", "i":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

@@ -29,6 +29,7 @@ Early development. Working today:
 - `quell watch`: follows log files as they grow (and across log rotation), prints new patterns as they appear, and saves patterns and recent raw lines to `.quell/quell.db`. Stop and start it any time: it picks up where it left off without counting a line twice.
 - **Many services.** Each line gets a service name from its fields (`service`, `app`, `deployment_name`, Kubernetes labels, pod or container names, Fluent Bit tags), and each service's lines are grouped apart. `patterns`, `noise` and `fix` take `--service` to look at one, and so do the MCP tools. `quell fix` picks the service named like your repository's folder.
 - `quell import`: reads finished logs into the database, such as a folder of S3 or CloudWatch exports. Gzipped files are unpacked (by content, whatever their names). Importing the same folder again only reads new files. `patterns`, `noise` and `fix` read folders and `.gz` files directly too.
+- `quell ui`: a local web page with the same views for a person: patterns with their values and latest lines, errors, noise per service, a trace view that follows one request across services, and search. It reads what `quell watch` or `quell import` saved, refreshes live if you like, and only answers on localhost.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. A high-volume line that records something per event (an ID, an amount) gets a "log 1 in N" suggestion instead, so you keep examples to debug with. Lines with any warning or error among them are never flagged. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
 - `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`). With `--repos <folder>` it fixes every service at once, each in its own checkout, and `--clone <url>` fetches only the repositories that need a change. A duplicate that says something the kept line doesn't is listed for review instead of deleted. `--check "<command>"` runs your build or tests on the branch and drops any change that breaks them.
@@ -37,7 +38,7 @@ Early development. Working today:
 
 Next: run the head-to-head test in [`bench/`](bench/README.md) (a bug planted in an hour of logs from five services; Claude Code with raw logs versus with Quell: tokens, turns, right cause) and publish the numbers, then run Quell on an hour of real logs from several services.
 
-Later: a local web page with the same views, Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
+Later: Docker and OpenTelemetry input, and flagging personal data (such as addresses) written into logs.
 
 ## Install
 
@@ -121,6 +122,7 @@ quell patterns s3-export/                       # every service; a SERVICE colum
 quell noise s3-export/                          # findings per service, and caller/callee duplicates
 quell noise --service booking-service s3-export/
 quell import s3-export/                         # save them for quell mcp (and quell_trace)
+quell ui                                        # look at them in the browser: http://localhost:7777
 ```
 
 `quell watch` keeps raw lines for 7 days (`--keep-days` changes it) and at most 200,000 per service (`--keep-lines`), so one chatty service can't push out the others; patterns and their counts are kept until you delete `.quell/`.
