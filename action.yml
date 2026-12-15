@@ -1,0 +1,76 @@
+# A GitHub Action that runs `quell check`: it fails a pull request whose
+# logs (usually its test output) add noisy new log lines, and annotates
+# the line of code that writes each one. See "Catch noisy logs in CI" in
+# the README.
+name: quell check
+description: Fail a pull request when its test output adds noisy new log lines.
+author: garimatanejaa
+branding:
+  icon: volume-x
+  color: orange
+
+inputs:
+  logs:
+    description: Log files or folders to check, such as the test output saved with tee.
+    required: true
+  baseline:
+    description: The baseline file saved with `quell check --update` and committed.
+    default: quell-baseline.json
+  repo:
+    description: Source folder to search for the code that writes each noisy line, so annotations point at it.
+    default: "."
+  args:
+    description: More flags for quell check, such as `--max-added 50`.
+    default: ""
+  version:
+    description: Quell release to use, such as v0.5.0. Defaults to the tag this action is used at, or the latest release.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install quell
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        set -euo pipefail
+        os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        case "$(uname -m)" in
+          x86_64 | amd64) arch=amd64 ;;
+          aarch64 | arm64) arch=arm64 ;;
+          *) echo "::error::quell has no build for $(uname -m)"; exit 1 ;;
+        esac
+        if [ "$os" != linux ] && [ "$os" != darwin ]; then
+          echo "::error::quell check runs on Linux and macOS runners"; exit 1
+        fi
+        tag="$VERSION"
+        if [ -z "$tag" ] && [[ "$ACTION_REF" =~ ^v[0-9] ]]; then
+          tag="$ACTION_REF"
+        fi
+        releases=https://github.com/garimatanejaa/quell/releases
+        if [ -z "$tag" ]; then
+          # The latest release's page redirects to its tag.
+          tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest")
+          tag=${tag##*/}
+        fi
+        file="quell_${tag#v}_${os}_${arch}.tar.gz"
+        dir="$RUNNER_TEMP/quell-bin"
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir/$file" "$releases/download/$tag/$file"
+        curl -fsSL -o "$dir/checksums.txt" "$releases/download/$tag/checksums.txt"
+        (cd "$dir" && grep " $file\$" checksums.txt | shasum -a 256 -c -)
+        tar -xzf "$dir/$file" -C "$dir" quell
+        echo "$dir" >> "$GITHUB_PATH"
+        "$dir/quell" version
+
+    - name: Check the logs
+      shell: bash
+      env:
+        LOGS: ${{ inputs.logs }}
+        BASELINE: ${{ inputs.baseline }}
+        REPO: ${{ inputs.repo }}
+        ARGS: ${{ inputs.args }}
+      # LOGS and ARGS are split on spaces on purpose: several files, several flags.
+      run: quell check --baseline "$BASELINE" --repo "$REPO" $ARGS $LOGS

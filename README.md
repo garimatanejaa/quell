@@ -33,6 +33,7 @@ Early development. Working today:
 - `quell ui`: a local web page with the same views for a person: patterns with their values and latest lines, errors, noise per service, a trace view that follows one request across services, and search. It reads what `quell watch` or `quell import` saved, refreshes live if you like, and only answers on localhost.
 - `quell mcp`: an MCP server, so Claude Code and Codex can ask Quell about your logs instead of reading raw files: "what errors are there?", "what's new since the deploy?", "show me every line for request abc123", "follow trace 11f0… through every service".
 - `quell noise`: finds log lines worth removing (the same event logged twice, lines written in a loop many times per request, high-volume lines, fields that never change), estimates the lines each change saves, and with `--repo` points at the line of code that writes each one. A high-volume line that records something per event (an ID, an amount) gets a "log 1 in N" suggestion instead, so you keep examples to debug with. Lines with any warning or error among them are never flagged. With several services it judges each on its own lines, gives totals per service, and finds the same event logged by both a caller and the service it called.
+- `quell check`: catches noisy logging before it ships. Save the log patterns of a known-good run (your test output on main) to `quell-baseline.json` and commit it; in CI, `quell check` fails a pull request whose test output has a new line written more than 20 times, a new line that repeats the one before it or loops within a request, or a known line now written twice as often (and more than 20 extra times). Inside GitHub Actions it annotates the line of code that writes each one. New warnings and errors aren't judged, and `go test`'s own lines (`=== RUN`, `--- PASS`) are skipped.
 - `quell fix`: changes that code. It deletes a log statement that repeats the one before it, lowers a line written in a loop to DEBUG, and with `--demote` lowers high-volume lines too. Fields that never change are listed for you to review. It prints a diff by default; `--branch` commits each change on a new git branch, and `--pr` also opens a pull request through the GitHub CLI. Works with Java/Kotlin (SLF4J, Log4j2, Lombok), Python `logging`, Go (slog, zap, zerolog, logrus), JavaScript (console, winston, pino) and Rust (`tracing`, `log`). With `--repos <folder>` it fixes every service at once, each in its own checkout, and `--clone <url>` fetches only the repositories that need a change. A duplicate that says something the kept line doesn't is listed for review instead of deleted. `--check "<command>"` runs your build or tests on the branch and drops any change that breaks them.
 
 ## Results on real logs
@@ -114,6 +115,13 @@ quell fix --repos ~/src --clone https://github.com/acme/{service} --pr s3-export
 
 `quell fix` only edits a statement it can find in exactly one place, and skips a change it can't make safely (a log call that is the body of an `if` without braces, a logger with no DEBUG level), saying why. Removing a line can leave a variable unused, so build and run your tests before merging.
 
+Stop new noise from coming back: fail CI when a pull request's tests write noisy new lines (see [Catch noisy logs in CI](#catch-noisy-logs-in-ci)):
+
+```sh
+go test -v ./... 2>&1 | quell check --update   # on main: save quell-baseline.json, then commit it
+go test -v ./... 2>&1 | quell check --repo .   # on a pull request: exit 1 on noisy new lines
+```
+
 To group a file or a pipe once, without saving:
 
 ```sh
@@ -188,6 +196,73 @@ Keep `quell watch` running on your logs, or `quell import` an export. Claude Cod
 Answers are short plain text, so the agent spends tokens on the problem, not on log noise.
 
 **Finding the code behind a pattern.** If the agent also has a code-search MCP server (any code index), Quell needs no setup: `quell_noise` gives each finding a code query, the agent runs it there, and `quell_match_code` turns the hits into an exact file and line (`quell_fix_code` into the edit itself), so the agent can fix noise in any service without Quell checking anything out. Without one, start Quell with a local checkout, `quell mcp --repo <folder>`, and it searches the code itself (no extra model tokens, though a checkout can differ from what's deployed). With neither, the agent has to search repos by hand, which is slower and costs many more tokens; Quell says so in its answer.
+
+## Catch noisy logs in CI
+
+Coding agents add log lines that pass review because each one looks harmless: an "Entering function…" here, a line inside a loop there. `quell check` compares the logs a pull request's tests write with a baseline from your main branch and fails the build when they get noisier.
+
+First save the baseline on main and commit it (any logs work; for Go, `-v` makes passing tests show their logs):
+
+```sh
+go test -v ./... 2>&1 | quell check --update        # writes quell-baseline.json
+git add quell-baseline.json && git commit -m "Add quell log baseline"
+```
+
+Then check every pull request:
+
+```sh
+go test -v ./... 2>&1 | quell check --repo .
+```
+
+```console
+quell check: 40 lines in 2 patterns, against quell-baseline.json (5 lines, 1 pattern).
+Skipped 4 lines of test runner output.
+
+FAIL: 1 noisy log line.
+
+1. New line, written 30 times
+   INFO   adding item value=<num>
+   code: shop.go:8  slog.Info("adding item", "value", it)
+   Why: It isn't in the baseline and was written 30 times (the limit for a new line is 20). 75.0% of all lines come from this one pattern.
+   Fix: Its fields take only a few different values, so the lines say little one by one: log it at DEBUG.
+
+If these lines should stay, save this run as the baseline and commit it:
+  <your test command> | quell check --update
+```
+
+When a line is meant to be there (or more tests explain a busier one), run `quell check --update` on the branch and commit the new baseline: the change to `quell-baseline.json` shows in the pull request, so reviewers see the logging change too. A line counts as the same one when Quell would group them, so new values, IDs and timings never fail the check.
+
+In GitHub Actions, save the test output and use the action (Linux and macOS runners). It installs the matching Quell release and adds an annotation at each noisy line of code:
+
+```yaml
+# .github/workflows/logs.yml
+name: logs
+on: pull_request
+jobs:
+  quell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -v ./... 2>&1 | tee test-output.log
+      - uses: garimatanejaa/quell@v0.5.0
+        with:
+          logs: test-output.log
+```
+
+The action takes `baseline` (default `quell-baseline.json`), `repo` (where to look for the code, default `.`), `args` for more flags and `version` to pin a release. Without the action, install Quell any way above and run `quell check --repo . test-output.log`; it exits with status 1 when the check fails.
+
+Flags worth knowing:
+
+```sh
+quell check --max-added 50 test-output.log         # allow up to 50 lines from one new line (default 20)
+quell check --max-growth 0 test-output.log         # don't check known lines for growth (default: fail at 2× and more than 20 extra lines)
+quell check --ignore '^Running migration' test.log # skip patterns matching a regular expression (repeatable)
+quell check --json test-output.log                 # machine-readable result
+quell check --baseline ci/logs.json test.log       # keep the baseline somewhere else
+```
 
 ## Your secrets stay out
 

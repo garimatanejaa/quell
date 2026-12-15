@@ -40,6 +40,7 @@ Usage:
   quell patterns [flags] [path ...]   group log lines into patterns
   quell noise [flags] [path ...]      find log lines worth removing, and the code that writes them
   quell fix [flags] [path ...]        change the code that writes noisy lines (diff, branch or PR)
+  quell check [flags] [path ...]      fail CI when logs (such as test output) add noisy lines
   quell ui [flags] [path ...]         a local web page: patterns, errors, noise, traces
   quell mcp [flags]                   answer coding agents (Claude Code, Codex) over MCP
   quell version                       print the version
@@ -53,6 +54,7 @@ Examples:
   quell noise --repo . app.log        what to cut from the logs, with file:line
   quell fix app.log | git apply       apply the suggested changes
   quell fix --pr app.log              open a pull request, one commit per finding
+  go test -v ./... 2>&1 | quell check fail when tests write noisy new log lines
   npm run dev 2>&1 | quell patterns   group lines from a pipe
   claude mcp add quell -- quell mcp   let Claude Code ask Quell about your logs
 
@@ -90,6 +92,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return runNoise(args[1:], stdin, stdout, stderr)
 	case "fix", "f":
 		return runFix(args[1:], stdin, stdout, stderr, fix.Exec)
+	case "check", "c":
+		return runCheck(args[1:], stdin, stdout, stderr, os.Getenv)
 	case "mcp":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
