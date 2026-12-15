@@ -70,14 +70,24 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 	res := &Result{Analyzer: a}
 	dirty := map[int]*patterns.Pattern{}
 	var recs []ingest.Record
+	// Raw lines wait in keep and are written at the end, so lines the
+	// prune would delete are never written.
+	keep := newKeeper(opt.KeepLines, func(ls []store.Line) error {
+		for i := range ls {
+			ls[i].Raw = mask.Secrets(ls[i].Raw)
+		}
+		return opt.Store.Save(context.Background(), store.Batch{Lines: ls})
+	})
 	save := func(pos map[string]store.Position) error {
 		b := store.Batch{Positions: pos}
 		ps := a.AddAll(recs)
 		for i, r := range recs {
 			p := ps[i]
 			dirty[p.ID] = p
-			b.Lines = append(b.Lines, store.Line{PatternID: p.ID, Seen: a.When(r), Source: r.Source, Line: r.Line,
-				Raw: mask.Secrets(r.Raw), Service: r.Service, TraceID: r.TraceID})
+			if err := keep.add(store.Line{PatternID: p.ID, Seen: a.When(r), Source: r.Source, Line: r.Line,
+				Raw: r.Raw, Service: r.Service, TraceID: r.TraceID}); err != nil {
+				return err
+			}
 		}
 		for _, p := range dirty {
 			b.Patterns = append(b.Patterns, a.Snapshot(p))
@@ -130,10 +140,28 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 		return nil
 	}
 
+	err = readAll(ctx, remote, files, done, opt, readOne)
+	// Write the lines of what was read, also when reading stopped early:
+	// the patterns and read positions saved so far count those lines.
+	if werr := keep.write(); err == nil {
+		err = werr
+	}
+	if err != nil {
+		return res, err
+	}
+	if _, err := opt.Store.PruneEach(ctx, opt.KeepLines); err != nil {
+		return res, fmt.Errorf("pruning old lines: %w", err)
+	}
+	return res, nil
+}
+
+// readAll calls readOne for every new S3 object and every file.
+func readAll(ctx context.Context, remote, files []string, done map[string]store.Position, opt ImportOptions,
+	readOne func(name, key string, size int64, open func() (io.ReadCloser, error)) error) error {
 	for _, url := range remote {
 		objs, err := s3src.List(ctx, url, opt.Since)
 		if err != nil {
-			return res, err
+			return err
 		}
 		var todo []s3src.Object
 		for _, o := range objs {
@@ -148,30 +176,27 @@ func Import(ctx context.Context, opt ImportOptions) (*Result, error) {
 			return readOne(o.Key, o.URL(), o.Size, func() (io.ReadCloser, error) { return ingest.Unpack(s3src.Reader(data)) })
 		})
 		if err != nil {
-			return res, err
+			return err
 		}
 	}
 	for _, name := range files {
 		if err := ctx.Err(); err != nil {
-			return res, err
+			return err
 		}
 		if name == "-" {
-			return res, fmt.Errorf("import reads files, folders and s3:// paths, not standard input")
+			return fmt.Errorf("import reads files, folders and s3:// paths, not standard input")
 		}
 		abs, err := filepath.Abs(name)
 		if err != nil {
-			return res, err
+			return err
 		}
 		info, err := os.Stat(abs)
 		if err != nil {
-			return res, err
+			return err
 		}
 		if err := readOne(name, abs, info.Size(), func() (io.ReadCloser, error) { return ingest.Open(abs) }); err != nil {
-			return res, err
+			return err
 		}
 	}
-	if _, err := opt.Store.PruneEach(ctx, opt.KeepLines); err != nil {
-		return res, fmt.Errorf("pruning old lines: %w", err)
-	}
-	return res, nil
+	return nil
 }

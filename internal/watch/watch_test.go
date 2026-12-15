@@ -3,8 +3,10 @@ package watch
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -272,5 +274,62 @@ func TestImportFromS3OnlyNewObjects(t *testing.T) {
 	res, err = Import(context.Background(), opt)
 	if err != nil || res.Read != 1 || res.Files != 1 || len(m.lines) != 2 || m.lines[1].Source != "s3://logs/svc/20/b.log" {
 		t.Fatalf("second: %+v %v lines=%d", res, err, len(m.lines))
+	}
+}
+
+// An import writes only the raw lines the prune keeps: the newest of
+// each service, by time and then by the order they were read.
+func TestImportWritesOnlyKeptLines(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	for i := 0; i < 50; i++ {
+		svc := "a"
+		if i%2 == 1 {
+			svc = "b"
+		}
+		// Times go back and forth, so the newest aren't simply the last.
+		sec := (i * 37) % 50
+		fmt.Fprintf(&b, `{"msg":"line %d token=hunter%d","app":"%s","time":"2026-12-07T10:00:%02dZ"}`+"\n", i, i, svc, sec)
+	}
+	os.WriteFile(filepath.Join(dir, "part-000"), []byte(b.String()), 0o644)
+	m := newMemStore()
+	if _, err := Import(context.Background(), ImportOptions{Paths: []string{dir}, Store: m, KeepLines: 3}); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]int{}
+	for _, l := range m.lines {
+		got[l.Service] = append(got[l.Service], l.Seen.Second())
+		if strings.Contains(l.Raw, "hunter") {
+			t.Errorf("secret not masked: %q", l.Raw)
+		}
+	}
+	want := map[string][]int{"a": {44, 46, 48}, "b": {45, 47, 49}}
+	for svc, secs := range want {
+		g := append([]int(nil), got[svc]...)
+		sort.Ints(g)
+		if fmt.Sprint(g) != fmt.Sprint(secs) {
+			t.Errorf("service %s kept seconds %v, want %v", svc, g, secs)
+		}
+	}
+}
+
+func TestKeeperWritesEarlyAndKeepsRanking(t *testing.T) {
+	var written []store.Line
+	k := newKeeper(2, func(ls []store.Line) error { written = append(written, ls...); return nil })
+	at := func(s int) store.Line {
+		return store.Line{Service: "s", Seen: time.Date(2026, 1, 1, 0, 0, s, 0, time.UTC), Raw: "x"}
+	}
+	k.add(at(5))
+	k.add(at(9))
+	k.write()    // as if the buffer filled up
+	k.add(at(1)) // older than both kept lines: dropped
+	k.add(at(7)) // pushes out 5
+	k.write()
+	var secs []int
+	for _, l := range written {
+		secs = append(secs, l.Seen.Second())
+	}
+	if fmt.Sprint(secs) != "[5 9 7]" {
+		t.Errorf("written %v, want [5 9 7]", secs)
 	}
 }
