@@ -40,6 +40,9 @@ type Cluster struct {
 	ID     int
 	Tokens []string
 	Count  int
+	// slot is the cluster's place in its leaf's list; wild counts its
+	// wildcard tokens.
+	slot, wild int
 }
 
 // Template returns the pattern as one string.
@@ -48,7 +51,24 @@ func (c *Cluster) Template() string { return strings.Join(c.Tokens, " ") }
 type node struct {
 	children map[string]*node
 	clusters []*Cluster
+	// idx lists, for each position and token, the leaf's patterns that
+	// have that token there. It is built once a leaf holds more than
+	// indexAfter patterns, so a line is compared only with the patterns
+	// it shares a token with instead of with every pattern in the leaf.
+	// Without it, logs with little repetition (free text, where most
+	// lines start a pattern of their own) take time that grows with the
+	// square of the line count.
+	idx map[posTok][]int
 }
+
+type posTok struct {
+	pos int
+	tok string
+}
+
+// indexAfter is how many patterns a leaf holds before it gets an index.
+// Below it, comparing with each pattern is as fast.
+var indexAfter = 16
 
 func newNode() *node { return &node{children: map[string]*node{}} }
 
@@ -62,6 +82,9 @@ type Parser struct {
 	// ids, when set, hands out new IDs instead of lastID, so several
 	// parsers can share one ID space.
 	ids *int
+	// counts and touched are scratch space for bestMatch.
+	counts  []int
+	touched []int
 }
 
 // ShareIDs makes the parser take new IDs from *next (incrementing it), so
@@ -88,11 +111,13 @@ func (p *Parser) Add(masked string) (*Cluster, bool) {
 	}
 	leaf := p.leafFor(tokens)
 
-	if c := p.bestMatch(leaf.clusters, tokens); c != nil {
+	if c := p.bestMatch(leaf, tokens); c != nil {
 		c.Count++
 		for i, t := range tokens {
-			if c.Tokens[i] != t {
+			if old := c.Tokens[i]; old != t && old != Wildcard {
+				leaf.unindex(c, i, old)
 				c.Tokens[i] = Wildcard
+				c.wild++
 			}
 		}
 		return c, false
@@ -107,8 +132,9 @@ func (p *Parser) Add(masked string) (*Cluster, bool) {
 		id = p.lastID
 	}
 	c := &Cluster{ID: id, Tokens: append([]string(nil), tokens...), Count: 1}
+	c.wild = wildcards(c.Tokens)
 	p.clusters = append(p.clusters, c)
-	leaf.clusters = append(leaf.clusters, c)
+	leaf.add(c)
 	return c, true
 }
 
@@ -120,9 +146,9 @@ func (p *Parser) Restore(id int, template string, count int) *Cluster {
 	if len(tokens) == 0 {
 		tokens = []string{""}
 	}
-	c := &Cluster{ID: id, Tokens: tokens, Count: count}
+	c := &Cluster{ID: id, Tokens: tokens, Count: count, wild: wildcards(tokens)}
 	leaf := p.leafFor(tokens)
-	leaf.clusters = append(leaf.clusters, c)
+	leaf.add(c)
 	p.clusters = append(p.clusters, c)
 	if id > p.lastID {
 		p.lastID = id
@@ -164,9 +190,93 @@ func (p *Parser) child(n *node, key string, unlimited bool) *node {
 	return c
 }
 
+// add puts a new cluster in the leaf, indexing it when the leaf is big.
+func (n *node) add(c *Cluster) {
+	c.slot = len(n.clusters)
+	n.clusters = append(n.clusters, c)
+	switch {
+	case n.idx != nil:
+		n.index(c)
+	case len(n.clusters) > indexAfter:
+		n.idx = map[posTok][]int{}
+		for _, c := range n.clusters {
+			n.index(c)
+		}
+	}
+}
+
+func (n *node) index(c *Cluster) {
+	for i, t := range c.Tokens {
+		if t != Wildcard {
+			k := posTok{i, t}
+			n.idx[k] = append(n.idx[k], c.slot)
+		}
+	}
+}
+
+// unindex removes c from the list for token t at position i, before that
+// token becomes a wildcard.
+func (n *node) unindex(c *Cluster, i int, t string) {
+	if n.idx == nil {
+		return
+	}
+	k := posTok{i, t}
+	list := n.idx[k]
+	for j, s := range list {
+		if s == c.slot {
+			list[j] = list[len(list)-1]
+			list = list[:len(list)-1]
+			break
+		}
+	}
+	if len(list) == 0 {
+		delete(n.idx, k)
+	} else {
+		n.idx[k] = list
+	}
+}
+
 // bestMatch returns the most similar cluster at or above the threshold.
-// Ties go to the cluster with fewer wildcards (the more specific pattern).
-func (p *Parser) bestMatch(cs []*Cluster, tokens []string) *Cluster {
+// Ties go to the cluster with fewer wildcards (the more specific pattern),
+// then to the older one.
+func (p *Parser) bestMatch(leaf *node, tokens []string) *Cluster {
+	if leaf.idx == nil || p.cfg.SimThreshold <= 0 {
+		return p.scan(leaf.clusters, tokens)
+	}
+	// Similarity is the share of positions where the pattern has the
+	// line's own token, so the index gives each pattern's matches
+	// exactly; a pattern it never names matches nowhere and is below
+	// any positive threshold.
+	if len(p.counts) < len(leaf.clusters) {
+		p.counts = make([]int, len(leaf.clusters)*2)
+	}
+	touched := p.touched[:0]
+	for i, t := range tokens {
+		for _, s := range leaf.idx[posTok{i, t}] {
+			if p.counts[s] == 0 {
+				touched = append(touched, s)
+			}
+			p.counts[s]++
+		}
+	}
+	var best *Cluster
+	bestSame := 0
+	for _, s := range touched {
+		c, same := leaf.clusters[s], p.counts[s]
+		p.counts[s] = 0
+		if best == nil || same > bestSame || (same == bestSame && (c.wild < best.wild || (c.wild == best.wild && s < best.slot))) {
+			best, bestSame = c, same
+		}
+	}
+	p.touched = touched
+	if best == nil || float64(bestSame)/float64(len(tokens)) < p.cfg.SimThreshold {
+		return nil
+	}
+	return best
+}
+
+// scan compares the line with every cluster in cs.
+func (p *Parser) scan(cs []*Cluster, tokens []string) *Cluster {
 	var best *Cluster
 	bestSim, bestWild := -1.0, 0
 	for _, c := range cs {
@@ -191,6 +301,16 @@ func (p *Parser) bestMatch(cs []*Cluster, tokens []string) *Cluster {
 		return nil
 	}
 	return best
+}
+
+func wildcards(tokens []string) int {
+	n := 0
+	for _, t := range tokens {
+		if t == Wildcard {
+			n++
+		}
+	}
+	return n
 }
 
 // Clusters returns every pattern, largest first.
