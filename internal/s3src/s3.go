@@ -167,8 +167,13 @@ func Get(ctx context.Context, o Object) ([]byte, error) {
 	return run(ctx, "s3", "cp", "--quiet", o.URL(), "-")
 }
 
+// get reads one object; tests replace it.
+var get = Get
+
 // Fetch reads objects several at a time and hands them to fn in order,
-// so reading overlaps the network.
+// so reading overlaps the network. At most workers objects are held at
+// once, counting those read but not yet handed to fn, so a slow fn
+// doesn't let downloads pile up in memory.
 func Fetch(ctx context.Context, objs []Object, workers int, fn func(Object, []byte) error) error {
 	if workers < 1 {
 		workers = 8
@@ -182,10 +187,17 @@ func Fetch(ctx context.Context, objs []Object, workers int, fn func(Object, []by
 		results[i] = make(chan result, 1)
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	sem := make(chan struct{}, workers)
 	var wg sync.WaitGroup
+	launched := make(chan struct{})
+	// Return only once every download has stopped, also after an error.
+	defer func() {
+		cancel()
+		<-launched
+		wg.Wait()
+	}()
 	go func() {
+		defer close(launched)
 		for i, o := range objs {
 			select {
 			case sem <- struct{}{}:
@@ -196,8 +208,7 @@ func Fetch(ctx context.Context, objs []Object, workers int, fn func(Object, []by
 			wg.Add(1)
 			go func(i int, o Object) {
 				defer wg.Done()
-				defer func() { <-sem }()
-				b, err := Get(ctx, o)
+				b, err := get(ctx, o)
 				results[i] <- result{b, err}
 			}(i, o)
 		}
@@ -210,8 +221,9 @@ func Fetch(ctx context.Context, objs []Object, workers int, fn func(Object, []by
 		if err := fn(o, r.data); err != nil {
 			return err
 		}
+		// Only now is the object's slot free for the next download.
+		<-sem
 	}
-	wg.Wait()
 	return nil
 }
 
