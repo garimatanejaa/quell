@@ -18,10 +18,46 @@ func TestStripPrefix(t *testing.T) {
 		{"<num> items left", "<num> items left"},
 		{"error page shown", "error page shown"},
 		{"<time>", "<time>"},
+		// Thread IDs after the level, which used to stay in the template.
+		{"<time> INFO [<num>] Fetching user <num>", "Fetching user <num>"},
+		{"<time> WARN [worker-<num>] slow", "slow"},
+		{"INFO [http-nio-<num>-exec-<num>] - started", "started"},
+		{"<time> [<num>] INFO - ok", "ok"},
+		// A number after the level is part of the message; a bracketed
+		// word may be a tag that tells messages apart.
+		{"<time> INFO <num> retries left", "<num> retries left"},
+		{"<time> INFO [payments] started", "[payments] started"},
+		{"[<num>] no header", "[<num>] no header"},
 	}
 	for _, c := range cases {
 		if got := stripPrefix(c.in); got != c.want {
 			t.Errorf("stripPrefix(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// A thread ID after the level must not merge different messages: it
+// used to take one of the two tokens Drain routes on.
+func TestThreadIDKeepsMessagesApart(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 300; i++ {
+		noun := []string{"user", "order", "cart"}[i%3]
+		b.WriteString("2026-12-08 10:00:00 INFO [" + strconv.Itoa(i%7) + "] Fetching " + noun + " " + strconv.Itoa(i) + " for profile " + strconv.Itoa(i*3) + "\n")
+	}
+	a := New(drain.DefaultConfig())
+	if err := ingest.Read(strings.NewReader(b.String()), a.Add); err != nil {
+		t.Fatal(err)
+	}
+	ps := a.Patterns()
+	if len(ps) != 3 {
+		for _, p := range ps {
+			t.Logf("%d %s", p.Count, p.Template)
+		}
+		t.Fatalf("got %d patterns, want 3 (one per noun)", len(ps))
+	}
+	for _, p := range ps {
+		if strings.Contains(p.Template, "[") {
+			t.Errorf("template %q still has the thread ID", p.Template)
 		}
 	}
 }

@@ -313,32 +313,39 @@ func (a *Analyzer) Patterns() []*Pattern {
 }
 
 // stripPrefix drops what most log lines start with: timestamps, process
-// IDs and a level word. Quell shows the level in its own column, so
-// templates read better without them.
+// and thread IDs, and a level word. Quell shows the level in its own
+// column, so templates read better without them. A thread ID left in
+// front would also cost Drain one of the two tokens it routes on, so
+// different messages from the same logger would merge.
 func stripPrefix(s string) string {
 	rest := strings.TrimLeft(s, " \t")
-	sawTime := false
+	sawHeader, sawLevel := false, false
 	for {
 		tok, after, _ := strings.Cut(rest, " ")
 		t := strings.Trim(tok, "[]():,")
 		switch {
 		case t == "<time>":
-			sawTime = true
-			rest = strings.TrimLeft(after, " \t")
-			continue
-		case sawTime && (t == "<num>" || t == "-"):
-			// A process ID or separator after the timestamp.
-			rest = strings.TrimLeft(after, " \t")
-			continue
-		case levelWords[strings.ToUpper(t)] && t == strings.ToUpper(t):
-			rest = strings.TrimLeft(after, " \t")
+			sawHeader = true
+		case sawHeader && (t == "-" || isThread(tok)) || sawHeader && !sawLevel && t == "<num>":
+			// A separator or bracketed thread ID after the timestamp or
+			// level, or a bare process ID between timestamp and level (a
+			// bare number after the level starts the message).
+		case !sawLevel && levelWords[strings.ToUpper(t)] && t == strings.ToUpper(t):
+			sawHeader, sawLevel = true, true
+		default:
+			if rest == "" {
+				return s
+			}
+			return rest
 		}
-		break
+		rest = strings.TrimLeft(after, " \t")
 	}
-	if rest == "" {
-		return s
-	}
-	return rest
+}
+
+// isThread reports whether tok is a bracketed thread name with a number
+// in it, such as [12], [worker-3] or [http-nio-8080-exec-1] once masked.
+func isThread(tok string) bool {
+	return len(tok) > 2 && tok[0] == '[' && tok[len(tok)-1] == ']' && strings.Contains(tok, "<num>")
 }
 
 var levelWords = map[string]bool{"FATAL": true, "PANIC": true, "CRITICAL": true, "CRIT": true,
